@@ -110,7 +110,7 @@ bootstrap の駆動スクリプト自体は shell(zignos-build リポジトリ)�
 
 - fetch は Go の `net/http`(https/http のみ、キャッシュ優先)
 - チェックサムは sha256(`crypto/sha256`)。sources と checksums のインデックス対応で検証
-- 展開は外部 `tar -xf` に委譲(gz/bz2/xz など形式ごとの差分を tar に任せる)
+- 展開は外部 `tar -xf` に委譲(gz/bz2/xz など形式ごとの差分を tar に任せる)。Windows 開発ホストでは `--force-local` とスラッシュ形式パスを付与(`GOOS=windows` のみ。Linux ターゲットでは不要)
 
 ## install / remove の動作
 

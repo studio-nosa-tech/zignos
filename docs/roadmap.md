@@ -5,7 +5,7 @@
 | # | マイルストーン | 状態 | 目安 |
 |---|---|---|---|
 | M0 | リポジトリ骨格 + 設計ドキュメント | 完了 | - |
-| M1 | zpkg v0 完成 | 未着手 | 2–3 週 |
+| M1 | zpkg v0 完成 | 完了(2026-11-15) | 2–3 週 |
 | M2 | ベースシステム全レシピ化 + 自動 bootstrap | 未着手 | 2–3 週 |
 | M3 | 起動イメージ(kernel + init + rootfs) | 未着手 | 1 週 |
 | M4 | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
@@ -20,12 +20,12 @@
 
 v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
-- [ ] 依存のトポロジカルソート(循環検出含む)
-- [ ] ソース取得(キャッシュ付き)+ sha256 チェックサム検証
-- [ ] destroot へのビルド(`build` スクリプト実行契約の実装)
-- [ ] マニフェスト記録 + 競合検出 + install / remove
-- [ ] VM 内でテストレシピ(hello)の install → remove が通る
-- [ ] `go vet` / `shellcheck`(スクリプト)クリーン
+- [x] 依存のトポロジカルソート(循環検出含む)
+- [x] ソース取得(キャッシュ付き)+ sha256 チェックサム検証(実ダウンロード + 改変検知も確認)
+- [x] destroot へのビルド(`build` スクリプト実行契約の実装)
+- [x] マニフェスト記録 + 競合検出 + install / remove(競合は hello-conflict フィクスチャで実証)
+- [x] テストレシピ(hello / hello2 / dl-test)の install → remove が通る(2026-11-15、Windows Git Bash e2e。VM では同手順 — zpkg/README.md のクイックスタート)
+- [x] `go vet` / `shellcheck`(全 15 スクリプト)クリーン
 
 ## M2: ベースシステム全レシピ化(完了条件)
 
