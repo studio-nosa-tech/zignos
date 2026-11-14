@@ -4,7 +4,7 @@
 
 | # | マイルストーン | 状態 | 目安 |
 |---|---|---|---|
-| M0 | リポジトリ骨格 + 設計ドキュメント | 進行中 | - |
+| M0 | リポジトリ骨格 + 設計ドキュメント | 完了 | - |
 | M1 | zpkg v0 完成 | 未着手 | 2–3 週 |
 | M2 | ベースシステム全レシピ化 + 自動 bootstrap | 未着手 | 2–3 週 |
 | M3 | 起動イメージ(kernel + init + rootfs) | 未着手 | 1 週 |
@@ -12,9 +12,9 @@
 
 ## M0: リポジトリ骨格(完了条件)
 
-- [ ] `studio-nosa-tech` 配下に 4 リポジトリを作成済み(`zignos` / `zpkg` / `zignos-recipes` / `zignos-build`)
-- [ ] 各リポジトリに骨格ファイルと設計ドキュメントを初回コミット済み
-- [ ] zpkg が Go モジュールとして `go build` できる
+- [x] `studio-nosa-tech` 配下に 4 リポジトリを作成済み(`zignos` / `zpkg` / `zignos-recipes` / `zignos-build`)
+- [x] 各リポジトリに骨格ファイルと設計ドキュメントを初回コミット済み
+- [x] zpkg が Go モジュールとして `go build` できる
 
 ## M1: zpkg v0(完了条件)
 

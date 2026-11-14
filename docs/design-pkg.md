@@ -92,7 +92,7 @@ link <target> <path>
 
 ## 多リポジトリ
 
-`ZPKG_REPOS` にコロン区切りで複数のリポジトリディレクトリを指定する。**先頭のリポジトリが優先**(overlay 方式・Gentoo の overlay / Exherbo の arbor 相当)。計画:
+`ZPKG_REPOS` に OS のパス区切り文字(Unix は `:`、Windows は `;`)で複数のリポジトリディレクトリを指定する。**先頭のリポジトリが優先**(overlay 方式・Gentoo の overlay / Exherbo の arbor 相当)。計画:
 
 - `core`: bootstrap に必要な最小セット(LFS 相当)
 - `main`: 実用パッケージ
