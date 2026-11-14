@@ -29,13 +29,15 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ## M2: ベースシステム全レシピ化(完了条件)
 
-LFS 13.1 の手順をレシピ化し、自動 bootstrap を完成させる。
+土台は LFS 13.1-systemd(GCC 16.2.0 / Glibc 2.44 / Binutils 2.47 / Linux 7.1.8)。一時システム(cross ビルド)は zignos-build の stage スクリプトが担当し、**最終システムは zpkg レシピで組み立てる**。
 
-- [ ] cross toolchain 段階(binutils pass1 / gcc pass1 / glibc)をレシピ化
-- [ ] temp chroot で native 再構築(binutils pass2 / gcc pass2 / glibc 再構築)
-- [ ] chroot 内で Go をソースビルド → zpkg を自家ホスト
-- [ ] ベースシステム(busybox, coreutils, tar, gzip, e2fsprogs, …)を zpkg で組み立てる
-- [ ] bootstrap 全体が `zignos-build/bootstrap.sh` 一発で通る
+- [x] `stage0.sh`: LFS ch4/ch5/ch6(cross toolchain + 一時ツール)を書籍忠実に実装
+- [x] `stage1.sh`: ch7(chroot・essential files・追加一時ツール + ninja/meson + Go bootstrap)
+- [x] `stage2.sh`: zpkg で glibc → 圧縮ライブラリ → binutils/gcc → ユーザーランド → go → zpkg 自家ホスト(core 25 レシピ)
+- [x] ソース 48 ファイルの sha256 を実ダウンロードで確定し、レシピの checksums に反映
+- [x] zpkg: build スクリプトへ `ZPKG_CACHE` を公開(pkgconf が meson tarball を参照)
+- [ ] build VM で `bootstrap.sh` が最後まで通る(要 Linux 実行)
+- [ ] 残レシピの追加(e2fsprogs・util-linux 最終版・shadow などは M4 で継続)
 
 ## M3: 起動イメージ(完了条件)
 

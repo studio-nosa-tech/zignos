@@ -56,6 +56,7 @@ recipes/core/<pkg>/
 | `ZPKG_NAME` | パッケージ名 |
 | `ZPKG_VERSION` | バージョン |
 | `ZPKG_ROOT` | ターゲットルート |
+| `ZPKG_CACHE` | ソースキャッシュディレクトリ(追加ソースの参照に使える) |
 | `ZPKG_DESTROOT` | ビルド成果物のインストール先(staging root) |
 | `ZPKG_SRC` | 展開済みソースディレクトリ(カレントディレクトリでもある) |
 | `ZPKG_WORKDIR` | パッケージの作業ディレクトリ |
@@ -90,21 +91,28 @@ link <target> <path>
 - ソルバーなし。バージョン制約なし(名前のみ)
 - 既にインストール済みのパッケージは build/install の対象からスキップ
 
-## 多リポジトリ
+## パッケージリポジトリ(zignos-recipes)
 
-`ZPKG_REPOS` に OS のパス区切り文字(Unix は `:`、Windows は `;`)で複数のリポジトリディレクトリを指定する。**先頭のリポジトリが優先**(overlay 方式・Gentoo の overlay / Exherbo の arbor 相当)。計画:
+専用の git リポジトリ([zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes))をパッケージツリーとする(Gentoo の gentoo/gentoo リポジトリと同じ発想):
 
-- `core`: bootstrap に必要な最小セット(LFS 相当)
-- `main`: 実用パッケージ
-- `user`: 個人用オーバーレイ
+```
+zignos-recipes/
+├── core/     bootstrap 最小セット(LFS 相当)
+├── main/     CLI 実用パッケージ
+├── desktop/  GUI(M4 以降)
+└── <カテゴリ>/<パッケージ>/{version, sources, checksums, depends, build}
+```
 
-## bootstrap チェーンと Go の位置づけ
+zpkg はカテゴリディレクトリを `ZPKG_REPOS` に指定して使う。複数リポジトリ(overlay、例: 個人用フォーク)は `ZPKG_REPOS` の複数指定で自然にサポート(先頭優先)。
 
-1. **stage0(host)**: ホストの Go でビルドした zpkg が cross toolchain 段階(binutils pass1 / gcc pass1 / glibc)をオーケストレート
-2. **stage1(temp chroot)**: binutils pass2 / gcc pass2 / glibc 再構築 → **Go をソースビルド(Go 1.20+ は C コンパイラだけでビルド可能)→ zpkg を再構築** = 自家ホスト開始
-3. **stage2(native)**: 以降のベースシステム(busybox, coreutils, …)は chroot 内の zpkg がレシピから組み立てる
+## bootstrap チェーン(M2)
 
-bootstrap の駆動スクリプト自体は shell(zignos-build リポジトリ)。
+分担方針: **転送用ツールチェーンの固定手順は bootstrap.sh(zignos-build)が LFS 13.1 に忠実に実行し、最終システムは zpkg レシピで組み立てる**。
+
+- **stage0(host → `$LFS/tools`)**: LFS ch5 相当 — cross binutils/gcc pass1、kernel headers、cross glibc、libstdc++、temp tools。bootstrap.sh に直書きする(一過性の決まりきった手順で、レシピ化する価値が薄い)
+- **stage1(chroot 準備)**: chroot へ移行、ディレクトリ構造と essential files を作成。ホストビルドの静的 zpkg バイナリ・レシピツリー・Go bootstrap 用の公式バイナリ tarball(`GOROOT_BOOTSTRAP` 用)を chroot に配置
+- **stage2(chroot 内、zpkg が主役)**: linux-headers → glibc → binutils → gcc → make/bash/coreutils/tar/gzip/e2fsprogs/util-linux/… → go(バイナリ Go を bootstrap にソースビルド)→ zpkg を自家ホスト。以降のパッケージは chroot 内の zpkg がレシピから構築する
+- stage レシピ(pass1/pass2)は作らない: cross ビルドは stage0 に閉じ、zpkg のレシピ形式は「最終システムのパッケージ」に専念する(v0 は stage/cross の概念を持たない)
 
 ## ソース取得と検証
 
