@@ -68,9 +68,21 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **zpkg バイナリキャッシュ**(Portage buildpkg 相当): ビルド成功時に destroot を `$ZPKG_CACHE/binpkgs/<name>-<version>.pkg.tar.gz` に pack、install は一致する binpkg を再利用(`ZPKG_NO_BINPKG=1` で強制ソースビルド)。grub で実走行確認
 - [ ] installer(実ディスク版: パーティション + rootfs 展開 + GRUB)
 - [ ] initscripts の本格化(shadow による login、標準サービスとの統合)
+- [x] stock OpenRC サービスの依存整備 — **2026-11-15 完走: boot runlevel 16 サービス中 15 が [ ok]**(残 1: hwclock の RTC 認識 — カーネル設定は適用済み、要調査)
+- [x] 追加レシピ: `procps 4.0.7`(sysctl/ps)、`kbd 2.10.0`(keymaps)、`inetutils 2.8`(ifconfig/loopback)、`autoconf 2.73`(kbd testsuite 用)、`libcap`
+- [x] kernel 断片: `BINFMT_MISC`(binfmt サービス)、`RTC_CLASS`/`RTC_DRV_CMOS`/`RTC_HCTOSYS`(hwclock)
+- [x] e2fsprogs: fsck.ext2/3/4 リンクを提供(--disable-fsck はフロントエンドのみ無効)、openrc は `-Duucp_group=root` で cachepath 警告解消
+- [x] network/netmount サービスを runlevel から除去(未整備のため)
+- [x] stray symlink `/usr/libexec/rc/console → /proc/self/mounts` を除去(save-keymaps がディレクトリ作成に失敗していた原因)
 - [ ] 残レシピ: shadow、ca-certificates(chroot 内 https fetch 用)、openssh 方向
 - [ ] デバイス管理の比較決定(mdev 現状維持 vs eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
+
+### M4b-3 実走行で修正したもの(2026-11-15)
+
+- chroot 内 https fetch が CA 無しで TLS 失敗 → 当面はキャッシュシード運用(手動 chroot のたびに vfs 再マウントが必要な点も再確認)
+- 孤立 qemu がイメージの書き込みロックを保持する問題 → 実行前の pkill(`[q]emu-system` ブラケット記法 — 素のパターンは自分自身にマッチして自殺する)
+- 40G ツリーの ext4 が二度の破損を起こし `/bin` symlink 等が消失 → オフライン e2fsck + root symlink 再構築の手順確立(破損の根本原因は kill された make-image/chroot の異常終了の連鎖)
 
 ### M4b 実走行で修正したもの(2026-11-15)
 
