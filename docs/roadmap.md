@@ -80,6 +80,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ### M4b-3 実走行で修正したもの(2026-11-15)
 
+- **OpenRC サービススクリプトの shebang は `#!/sbin/openrc-run` でなければならない** — `#!/bin/sh` のサービスは OpenRC が黙ってスキップする(エラーなし)。console/mdev サービスを修正して agetty が起動するようになった — 「シェルが表示されない」問題の真の原因
 - chroot 内 https fetch が CA 無しで TLS 失敗 → 当面はキャッシュシード運用(手動 chroot のたびに vfs 再マウントが必要な点も再確認)
 - 孤立 qemu がイメージの書き込みロックを保持する問題 → 実行前の pkill(`[q]emu-system` ブラケット記法 — 素のパターンは自分自身にマッチして自殺する)
 - 40G ツリーの ext4 が二度の破損を起こし `/bin` symlink 等が消失 → オフライン e2fsck + root symlink 再構築の手順確立(破損の根本原因は kill された make-image/chroot の異常終了の連鎖)
