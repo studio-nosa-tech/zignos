@@ -6,7 +6,7 @@
 |---|---|---|---|
 | M0 | リポジトリ骨格 + 設計ドキュメント | 完了 | - |
 | M1 | zpkg v0 完成 | 完了(2026-11-15) | 2–3 週 |
-| M2 | ベースシステム全レシピ化 + 自動 bootstrap | 未着手 | 2–3 週 |
+| M2 | ベースシステム全レシピ化 + 自動 bootstrap | 完了(2026-11-15 実走行) | 2–3 週 |
 | M3 | 起動イメージ(kernel + init + rootfs) | 未着手 | 1 週 |
 | M4 | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
 
@@ -36,8 +36,14 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] `stage2.sh`: zpkg で glibc → 圧縮ライブラリ → binutils/gcc → ユーザーランド → go → zpkg 自家ホスト(core 25 レシピ)
 - [x] ソース 48 ファイルの sha256 を実ダウンロードで確定し、レシピの checksums に反映
 - [x] zpkg: build スクリプトへ `ZPKG_CACHE` を公開(pkgconf が meson tarball を参照)
-- [ ] build VM で `bootstrap.sh` が最後まで通る(要 Linux 実行)
+- [x] build VM で `bootstrap.sh` が最後まで通る — **2026-11-15 完走**(26 パッケージが zpkg DB 登録、zpkg 0.1.0 自家ホスト、go 1.27.4 ソースビルド、`/etc/zignos-release` 生成)
 - [ ] 残レシピの追加(e2fsprogs・util-linux 最終版・shadow などは M4 で継続)
+
+### 実走行で修正したもの(2026-11-15、build VM suiren-zpkg)
+
+- **bootstrap/stage 側**: preflight の `makeinfo` チェック、`$LFS/tmp` 作成、`set -e` 安全化、symlink 冪等化(`ln -sfnv`)、essential files に `tty` 等の標準グループ追加、chroot への `resolv.conf` 提供と busybox のキャッシュシード、stage 再開モード(`all|stage1|stage2`)と vfs 再マウントガード
+- **zpkg コア**: patch/diff sources は展開せず `$ZPKG_SRC` へ配置、`usr/share/info/dir` を所有権対象から除外、**ファイル置換を rename で原子的に**(実行中バイナリの ETXTBSY 回避 — 自家ホストに必須)
+- **レシピ**: glibc install を `-j1`(並列 install レース)、gcc はオプション生成に mawk(gawk 5.4.1 回帰回避)、coreutils の destroot 内 `usr/sbin` 生成、busybox 1.37.0 へ更新 + TC アプレット無効化(kernel 6.8+ で CBQ UAPI 削除)+ バイナリのみインストール(coreutils と `[` 等で衝突)、go に `GOROOT_FINAL`(trimmed バイナリの GOROOT 検出)
 
 ## M3: 起動イメージ(完了条件)
 
