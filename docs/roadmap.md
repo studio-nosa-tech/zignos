@@ -67,20 +67,22 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **QEMU GRUB ブート — 2026-11-15 `BOOT CHECK PASSED`**(BIOS → GRUB → kernel → OpenRC → agetty)
 - [x] **zpkg バイナリキャッシュ**(Portage buildpkg 相当): ビルド成功時に destroot を `$ZPKG_CACHE/binpkgs/<name>-<version>.pkg.tar.gz` に pack、install は一致する binpkg を再利用(`ZPKG_NO_BINPKG=1` で強制ソースビルド)。grub で実走行確認
 - [ ] installer(実ディスク版: パーティション + rootfs 展開 + GRUB)
-- [ ] initscripts の本格化(shadow による login、標準サービスとの統合)
+- [~] initscripts の本格化 — **shadow 導入済み(2026-11-16)**: login/passwd/su/chpasswd がシリアルコンソールで動作(root/zignos で自動ログインテスト合格)、自動ログイン廃止。残: ca-certificates、openssh 方向
 - [x] stock OpenRC サービスの依存整備 — **2026-11-15 完走: boot runlevel 16 サービス中 15 が [ ok]**(残 1: hwclock の RTC 認識 — カーネル設定は適用済み、要調査)
 - [x] 追加レシピ: `procps 4.0.7`(sysctl/ps)、`kbd 2.10.0`(keymaps)、`inetutils 2.8`(ifconfig/loopback)、`autoconf 2.73`(kbd testsuite 用)、`libcap`
 - [x] kernel 断片: `BINFMT_MISC`(binfmt サービス)、`RTC_CLASS`/`RTC_DRV_CMOS`/`RTC_HCTOSYS`(hwclock)
 - [x] e2fsprogs: fsck.ext2/3/4 リンクを提供(--disable-fsck はフロントエンドのみ無効)、openrc は `-Duucp_group=root` で cachepath 警告解消
 - [x] network/netmount サービスを runlevel から除去(未整備のため)
 - [x] stray symlink `/usr/libexec/rc/console → /proc/self/mounts` を除去(save-keymaps がディレクトリ作成に失敗していた原因)
-- [ ] 残レシピ: shadow、ca-certificates(chroot 内 https fetch 用)、openssh 方向
+- [x] 追加レシピ(2026-11-16): `shadow 4.20.2`(yescrypt)+ `libxcrypt 4.5.2`(shadow の依存)
+- [ ] 残レシピ: ca-certificates(chroot 内 https fetch 用)、openssh 方向
 - [ ] デバイス管理の比較決定(mdev 現状維持 vs eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
 
 ### M4b-3 実走行で修正したもの(2026-11-15)
 
 - **OpenRC サービススクリプトの shebang は `#!/sbin/openrc-run` でなければならない** — `#!/bin/sh` のサービスは OpenRC が黙ってスキップする(エラーなし)。console/mdev サービスを修正して agetty が起動するようになった — 「シェルが表示されない」問題の真の原因
+- **M4b(2026-11-16 追記)**: console サービスは `command_args` ではなく **`command_args_foreground`** を使う(supervise-daemon は通常の args だと stdio を /dev/null に繋ぎ、agetty が起動してもコンソールに何も出ない)。agetty の引数順は「ポート → ボーレート」(util-linux)。起動チェックは**解決済み出力のみ**をマッチする(入力エコーの誤検知排除)+ ログインフロー(root/zignos)対応、TCG の起動遅延に合わせたタイミング調整
 - chroot 内 https fetch が CA 無しで TLS 失敗 → 当面はキャッシュシード運用(手動 chroot のたびに vfs 再マウントが必要な点も再確認)
 - 孤立 qemu がイメージの書き込みロックを保持する問題 → 実行前の pkill(`[q]emu-system` ブラケット記法 — 素のパターンは自分自身にマッチして自殺する)
 - 40G ツリーの ext4 が二度の破損を起こし `/bin` symlink 等が消失 → オフライン e2fsck + root symlink 再構築の手順確立(破損の根本原因は kill された make-image/chroot の異常終了の連鎖)
@@ -92,7 +94,8 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - GRUB ブート fs: e2fsprogs 1.47+ 既定の `orphan_file`/`metadata_csum_seed` は GRUB 2.14 未対応(mkfs で機能制限)
 - grub-install の loop probing は chroot 環境で誤った UUID を埋め込む → **grub-mkimage による手動 core.img + dd 導入**に変更
 - qemu-test: KERNEL 未指定時は GRUB ブート(直接 kernel ブートも `KERNEL=` で残存)
-- 細かい残課題: hwclock サービスが RTC 設定に失敗(RTC ドライバの要確認)、network サービスは未設定で失敗(通常動作に影響なし)
+- make-image: `$LFS/dev` はホスト `/dev` の bind なので `umount $LFS/dev/pts` がホストの devpts を外すことがある(「sudo: unable to allocate pty」)→ 自己修復ガード(mountpoint チェック + devpts 再マウント)を追加
+- 細かい残課題: hwclock サービスの RTC 認識(カーネル設定は適用済み、要調査)、network サービスは未設定で除去済み
 
 ## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
 
