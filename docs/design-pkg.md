@@ -43,7 +43,7 @@ recipes/core/<pkg>/
 └── build       # shell スクリプト。必須
 ```
 
-パースルール: 空行と `#` 始まりの行は無視。`sources` と `checksums` は**行の順序で対応**する。`.patch` / `.diff` の sources は展開されず `$ZPKG_SRC` に配置される(build スクリプトで `patch -Np1 -i` に使う)。tarball 以外の展開は行われない。
+パースルール: 空行と `#` 始まりの行は無視。`sources` と `checksums` は**行の順序で対応**する。`.patch` / `.diff` の sources は展開されず `$ZPKG_SRC` に配置される(build スクリプトで `patch -Np1 -i` に使う)。tarball 以外の展開は行われない。URL に `#ファイル名` の fragment を付けるとキャッシュファイル名を指定できる(GitHub のタグ tarball のような basename が貧弱な URL 向け。fragment はサーバには送信されない)。
 
 ## build スクリプト契約
 
