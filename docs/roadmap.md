@@ -9,7 +9,7 @@
 | M2 | ベースシステム全レシピ化 + 自動 bootstrap | 完了(2026-11-15 実走行) | 2–3 週 |
 | M3 | 起動イメージ(kernel + init + rootfs) | 完了(2026-11-15 QEMU 実走行) | 1 週 |
 | M4a | init 本格化: OpenRC 導入 | 完了(2026-11-15 QEMU 実走行) | - |
-| M4b | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
+| M4b | 実用化(installer・パッケージ拡充・公開) | 進行中(GRUB・バイナリキャッシュ完了) | 継続 |
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -63,13 +63,21 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ## M4b: 実用化(継続)
 
-- [ ] installer(ディスクパーティション + rootfs 展開 + GRUB)
-- [ ] GRUB レシピ(BIOS/UEFI)
-- [ ] initscripts の本格化(fsck/localmount の標準サービス利用、shadow による login)
+- [x] **GRUB 2.14 レシピ + パーティション済みブータブルイメージ** — make-image.sh が MBR パーティション + システムコピー + GRUB core.img 手動導入(prefix `(hd0,msdos1)/boot/grub` を grub-mkimage で明示)+ serial grub.cfg
+- [x] **QEMU GRUB ブート — 2026-11-15 `BOOT CHECK PASSED`**(BIOS → GRUB → kernel → OpenRC → agetty)
+- [x] **zpkg バイナリキャッシュ**(Portage buildpkg 相当): ビルド成功時に destroot を `$ZPKG_CACHE/binpkgs/<name>-<version>.pkg.tar.gz` に pack、install は一致する binpkg を再利用(`ZPKG_NO_BINPKG=1` で強制ソースビルド)。grub で実走行確認
+- [ ] installer(実ディスク版: パーティション + rootfs 展開 + GRUB)
+- [ ] initscripts の本格化(shadow による login、標準サービスとの統合)
 - [ ] 残レシピ: shadow、ca-certificates(chroot 内 https fetch 用)、openssh 方向
-- [ ] バイナリキャッシュ(Portage の buildpkg 相当: destroot を tarball 化して再インストールを省略)
 - [ ] デバイス管理の比較決定(mdev 現状維持 vs eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
+
+### M4b 実走行で修正したもの(2026-11-15)
+
+- make-image: leftover vfs マウントが tar に混入する問題(proc/sys/dev/run を除外 + 事前 unmount)、40G イメージの ext4 破損対応(e2fsck)、同一 backing file への複数 loop アタッチが page cache 不整合を起こす問題(全 detach + drop_caches)
+- GRUB ブート fs: e2fsprogs 1.47+ 既定の `orphan_file`/`metadata_csum_seed` は GRUB 2.14 未対応(mkfs で機能制限)
+- grub-install の loop probing は chroot 環境で誤った UUID を埋め込む → **grub-mkimage による手動 core.img + dd 導入**に変更
+- qemu-test: KERNEL 未指定時は GRUB ブート(直接 kernel ブートも `KERNEL=` で残存)
 
 ## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
 
