@@ -8,7 +8,8 @@
 | M1 | zpkg v0 完成 | 完了(2026-11-15) | 2–3 週 |
 | M2 | ベースシステム全レシピ化 + 自動 bootstrap | 完了(2026-11-15 実走行) | 2–3 週 |
 | M3 | 起動イメージ(kernel + init + rootfs) | 完了(2026-11-15 QEMU 実走行) | 1 週 |
-| M4 | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
+| M4a | init 本格化: OpenRC 導入 | 完了(2026-11-15 QEMU 実走行) | - |
+| M4b | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -60,12 +61,31 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - go: `GOROOT_FINAL=/usr/local/go`(trimmed バイナリの GOROOT 検出)
 - make-image / qemu-test: tar exclude の `./` 照合問題、`timeout` に関数を渡せない問題、子 bash への環境変数引き渡し、bootfiles の実行権限
 
-## M4: 実用化(継続)
+## M4b: 実用化(継続)
 
-- [ ] installer(ディスクパーティション + rootfs 展開 + ブートローダ)
-- [ ] BLFS 相当のパッケージ追加(ネットワーク・ユーティリティ → GUI 方向)
-- [ ] ビルド済み tarball キャッシュ(Portage の buildpkg 相当)
+- [ ] installer(ディスクパーティション + rootfs 展開 + GRUB)
+- [ ] GRUB レシピ(BIOS/UEFI)
+- [ ] initscripts の本格化(fsck/localmount の標準サービス利用、shadow による login)
+- [ ] 残レシピ: shadow、ca-certificates(chroot 内 https fetch 用)、openssh 方向
+- [ ] バイナリキャッシュ(Portage の buildpkg 相当: destroot を tarball 化して再インストールを省略)
+- [ ] デバイス管理の比較決定(mdev 現状維持 vs eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
+
+## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
+
+- [x] `openrc 0.64.1` レシピ(meson ビルド、-Dpam=false。0.64 は libcap 必須 → `libcap` レシピ追加)
+- [x] `initscripts` レシピ: mdev/console サービス、`/sbin/init → openrc-init`、runlevel リンク(標準リンクは openrc パッケージ側が提供)
+- [x] `util-linux 2.42.2`(systemd 無し構成)+ `e2fsprogs 1.47.4` レシピ
+- [x] zpkg: ソース URL の `#ファイル名` fragment でキャッシュ名指定(GitHub タグ tarball 対応)
+- [x] QEMU 起動 — **`BOOT CHECK PASSED`**: `OpenRC 0.64.1 is starting up` → sysinit(mdev)→ boot(root/hostname)→ default(console)→ agetty ログイン
+- [x] M3 の inittab/respawn 方式からの移行完了
+
+### M4a 実走行で修正したもの
+
+- openrc 0.64 は meson ビルドに移行していた(make スクリプトを修正)、libcap 必須(レシピ追加)、pam boolean 既定 true(`-Dpam=false`)
+- openrc パッケージが標準 runlevel リンクを同梱するようになった → initscripts は独自サービスだけに縮小
+- GitHub タグ tarball の basename 問題 → zpkg に URL fragment 機能
+- キャッシュミス時に chroot 内 https fetch が CA 無しで失敗する → ca-certificates レシピを M4b へ追加予定
 
 ## その後: zpkg v1 方向
 
