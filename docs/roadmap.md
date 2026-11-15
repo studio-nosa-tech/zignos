@@ -74,10 +74,12 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ### M4b 実走行で修正したもの(2026-11-15)
 
-- make-image: leftover vfs マウントが tar に混入する問題(proc/sys/dev/run を除外 + 事前 unmount)、40G イメージの ext4 破損対応(e2fsck)、同一 backing file への複数 loop アタッチが page cache 不整合を起こす問題(全 detach + drop_caches)
+- **make-image: exclude がマウントポイント自体を消していた** — `dev/proc/sys/run` を除外した結果、イメージに `/dev` 等が存在せず devtmpfs も OpenRC も全滅(ユーザー起動時の `/dev/null: No such file or directory` カスケード)。コピー後にマウントポイント(dev/proc/sys/run/tmp/opt/var/tmp/var/lib/seedrng)を再作成するよう修正
+- make-image: leftover vfs マウントが tar に混入する問題(proc/sys/dev/run を除外 + 事前 unmount)、40G イメージの ext4 破損対応(e2fsck)、同一 backing file への複数 loop アタッチが page cache 不整合を起こす問題(全 detach + drop_caches を make-image 自身に組み込み)
 - GRUB ブート fs: e2fsprogs 1.47+ 既定の `orphan_file`/`metadata_csum_seed` は GRUB 2.14 未対応(mkfs で機能制限)
 - grub-install の loop probing は chroot 環境で誤った UUID を埋め込む → **grub-mkimage による手動 core.img + dd 導入**に変更
 - qemu-test: KERNEL 未指定時は GRUB ブート(直接 kernel ブートも `KERNEL=` で残存)
+- 細かい残課題: hwclock サービスが RTC 設定に失敗(RTC ドライバの要確認)、network サービスは未設定で失敗(通常動作に影響なし)
 
 ## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
 
