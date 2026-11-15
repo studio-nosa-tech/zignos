@@ -7,7 +7,7 @@
 | M0 | リポジトリ骨格 + 設計ドキュメント | 完了 | - |
 | M1 | zpkg v0 完成 | 完了(2026-11-15) | 2–3 週 |
 | M2 | ベースシステム全レシピ化 + 自動 bootstrap | 完了(2026-11-15 実走行) | 2–3 週 |
-| M3 | 起動イメージ(kernel + init + rootfs) | 未着手 | 1 週 |
+| M3 | 起動イメージ(kernel + init + rootfs) | 完了(2026-11-15 QEMU 実走行) | 1 週 |
 | M4 | 実用化(installer・パッケージ拡充・公開) | 未着手 | 継続 |
 
 ## M0: リポジトリ骨格(完了条件)
@@ -47,9 +47,18 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ## M3: 起動イメージ(完了条件)
 
-- [ ] Linux kernel レシピ + 最小設定
-- [ ] init システム決定(busybox init / OpenRC / systemd — `design-system.md` の論点で決める)
-- [ ] rootfs イメージ生成 + QEMU で起動してシェルが打てる
+- [x] Linux kernel レシピ + 最小設定(allnoconfig + qemu-x86_64 断片: virtio / ext4 / serial / BINFMT_SCRIPT / BLK_DEV)
+- [x] init システム決定 — **OpenRC 本命(M4)/ busybox init(M3)/ mdev**(design-system.md 参照)
+- [x] rootfs イメージ生成 + QEMU 起動 — **2026-11-15 `BOOT CHECK PASSED`**(rc.init バナー表示 + ゲストシェルが `uname -r` に応答、serial console)
+- [x] 追加レシピ: `bc` / `bison`(kernel kconfig 用)/ `elfutils`(libelf — objtool 用)
+
+### M3 実走行で修正したもの(2026-11-15)
+
+- zpkg: `ZPKG_RECIPE_DIR` を build スクリプトへ公開(レシピがカーネルコンフィグ断片などの資産を持てる)
+- kernel 断片: `BLOCK`/`BLK_DEV`(allnoconfig で Block devices メニューが消え virtio_blk が黙って落ちる)、`BINFMT_SCRIPT`(無いと `#!/bin/sh` init が ENOEXEC で起動しない)
+- 追加: busybox 1.37.0(TC アプレット無効化 — kernel 6.8+ で CBQ UAPI 削除)+ バイナリのみインストール(coreutils と `[` 等で衝突するため)
+- go: `GOROOT_FINAL=/usr/local/go`(trimmed バイナリの GOROOT 検出)
+- make-image / qemu-test: tar exclude の `./` 照合問題、`timeout` に関数を渡せない問題、子 bash への環境変数引き渡し、bootfiles の実行権限
 
 ## M4: 実用化(継続)
 
