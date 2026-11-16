@@ -100,6 +100,14 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M6: ユーザー管理と SSH 硬化(完了条件 — 2026-11-16 完走)
+
+- [x] **zignos-install が一般ユーザーを作成** — 対話時はユーザー名(既定 `zignos`)とパスワード(2回入力)を尋ねる。`--yes` は `ZIGNOS_USER` / `ZIGNOS_PASSWORD`(既定 `zignos`/`zignos`)。`useradd -m -G wheel -s /bin/bash` + `chpasswd`、wheel グループは initscripts が提供
+- [x] **SSH 公開鍵の配布** — 実行中 root の `/root/.ssh/authorized_keys` があれば新ユーザーへコピー(対話時は鍵を貼り付けも可)。`~/.ssh` 700 / `authorized_keys` 600、所有者は新ユーザー
+- [x] **root の SSH ログインを無効化** — sshd を `-o PermitRootLogin=no` で起動。コンソールの root は復旧用に維持
+- [x] **root fs の起動時 fsck をスキップ** — initramfs 無しでは ro マウント済みの `/` を fsck できない(`/dev/vda is in use`)。イメージとインストーラの fstab を pass 0 に統一し、fsck はレスキュー環境から手動で行う
+- [x] 実走行検証(2026-11-16): イメージから 8G 空ディスクへ `zignos-install --yes /dev/vdb` → `INSTALL_RC=0` → そのディスクを単体起動 → `ssh zignos@127.0.0.1` が **USER_SSH_OK**(uid=1000, wheel)、`ssh root@...` は **Permission denied**
+
 ## M5: ネットワークと SSH(完了条件 — 2026-11-16 完走)
 
 - [x] **dhcpcd 10.5.2 レシピ + 独自 OpenRC サービス `dhcpcd`** — net-scripts を入れていないため stock の `network` サービス(modules=dhcpcd)は使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`provide net` で netmount 等の依存を満たす

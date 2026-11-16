@@ -41,8 +41,8 @@
 
 - **DHCP は dhcpcd を直接サービス化**する(`initscripts/init.d/dhcpcd`)。net-scripts を導入していないため stock の `network` サービスは使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`after mdev`、`provide net`
 - **sshd**(`initscripts/init.d/sshd`): `after dhcpcd`、`use net dns logger`。`start_pre` で `/run/sshd` を作り、ed25519 ホスト鍵が無ければ `ssh-keygen` で生成(イメージに鍵を同梱しないので、インストールごとに固有鍵になる)
-- 当面 `PermitRootLogin=yes`(パスワード/鍵ログイン)。一般ユーザー管理と `authorized_keys` 配布は次の課題
-- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
+- **root の SSH ログインは無効**(sshd を `-o PermitRootLogin=no` で起動)。ログインは `zignos-install` が作る一般ユーザー(wheel 所属)で行う。コンソールの root は復旧用に残す
+- ユーザー作成はインストーラの責務: 対話でユーザー名/パスワード、`ZIGNOS_USER`/`ZIGNOS_PASSWORD` で非対話指定。SSH 鍵は実行中 root の `authorized_keys` を引き継ぐ(対話時は貼り付けも可)- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
 
 ## カーネル方針
 
