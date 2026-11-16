@@ -100,6 +100,20 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M14: レシピ拡充 + stage2 の base.list 化(2026-11-17 完走)
+
+- [x] **レシピ 18 個追加** — core/: `m4 1.4.21` `texinfo 7.3` `diffutils 3.12` `patch 2.8` `findutils 4.11.0` `gawk 5.4.1`(mpfr+readline) `gettext 1.0` `perl 5.44.0` `mpdecimal 4.0.1` `libffi 3.5.2` `python3 3.14.10` `ninja 1.13.2` `libevent 2.1.12` / main/: `wget 1.25.0` `tmux 3.5a` `htop 3.4.0` `rsync 3.5.2` `which 2.25`
+- [x] **stage1 の場当たりインストールを採用(adopt)** — perl/python3/gettext/texinfo/mpdecimal/ninja は stage1 が zpkg 外に直接入れていた。同版数のレシピで `zpkg owner` が全部答える状態になり、アップデート可能に
+- [x] **stage2 を base.list 化** — フェーズ1 = bootstrap core(zpkg 自家ホストまで、ハードコードのまま)+ フェーズ2 = `/sources/base.list` 全量適用(scaffold が base.list を /sources へ配布)。skip-installed で冪等
+- [x] **OpenSSL 4 対応パッチ** — `python3`(`TLSv1_method` 等の fixed-version メソッドが OpenSSL 4 で削除、`OPENSSL_NO_*_METHOD` マクロも消えた → OPENSSL_VERSION_NUMBER ガード)と `wget`(`SSLv3_client_method` 同様)。両レシピとも `makedepends: patch` で自家パッチを当てる(patch パッケージのドッグフーディング)
+- [x] その他の実走行修正: depends は**1行1パッケージ**(zpkg は行単位で読む)、`rsync 3.5` は optional ライブラリ欠落で abort するので `--disable-xxhash --disable-lz4 --disable-idn`
+- [x] 実走行検証(2026-11-17):
+  - `bootstrap.sh stage2` 完走: 18 パッケージをビルド・インストール(`zpkg list` 55 → **73**)
+  - `zpkg owner /usr/bin/perl /usr/bin/python3 /usr/bin/ninja /usr/bin/msgfmt /usr/bin/makeinfo /usr/bin/find /usr/bin/awk /usr/bin/wget /usr/bin/tmux /usr/bin/rsync` 全部答える
+  - `python3 -c "import ssl, ctypes, xml..."` → OpenSSL 4.0.1 で動作、イメージ起動でも tmux/wget/rsync 動作
+  - `build-system.sh /mnt/lfs` → 全 73 skipping(base.list と完全一致)
+- [ ] 残: `linux-headers` レシピ化(kernel headers がまだ stage0 直設置)、meson のレシピ化(openrc はキャッシュから meson tarball を直接展開)、man-db/man-pages
+
 ## M13: base.list 一本化 + ローリングリリース方針(2026-11-17)
 
 - [x] **`zignos-build/base.list`** — ベースシステムの唯一の定義(55 パッケージ、カテゴリコメント付き)。sudo は意図的に除外(main/ のみ)
