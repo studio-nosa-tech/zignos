@@ -12,21 +12,37 @@
 
 **2026-11-15 決定**(ユーザー方針: systemd は使わない — 重厚であるため):
 
-- **本命: OpenRC**(M4 で導入)。依存順のサービス管理が実用的で、Gentoo 系の資産と素地が合い、将来の s6 併用(監督機能)も視野に取れる
-- **M3: busybox init** で起動検証(busybox は既にインストール済みで追加レシピ不要。inittab + rc スクリプトは zignos-build/bootfiles/ 置き、M4 で initscripts レシピ化)
-- **デバイス管理: mdev(busybox)から開始**。実用化段階で eudev(udev の systemd 非依存フォーク)と比較して決める
+- **本命: OpenRC**(導入済み 0.64.1)。依存順のサービス管理が実用的で、Gentoo 系の資産と素地が合い、将来の s6 併用(監督機能)も視野に取れる
+- **デバイス管理: mdev を継続**(2026-11-16 決定)。比較結果:
+
+  | 観点 | mdev(busybox) | eudev |
+  |---|---|---|
+  | 追加パッケージ | ゼロ(既存 busybox) | eudev + libudev + kmod(ビルド依存も増える) |
+  | 起動時のデバイス作成 | `mdev -s` で十分 | 同等 |
+  | hotplug(USB/挿抜) | `CONFIG_UEVENT_HELPER` + hotplug 設定が必要 | 標準対応 |
+  | 永続的なデバイス名(by-id/by-path) | 無し | 有り(ストレージが増えた時に効く) |
+  | 保守 | OpenRC の mdev サービスに統合済み | もう一つのデーモン |
+
+  判断: 普段使いの当面の範囲(1台のディスク・シリアルコンソール・virtio)では mdev で十分。**USB ストレージや複数ディスクの永続命名が必要になった時点で eudev レシピを追加する**(それまでは作らない — YAGNI)。
+- M3 では busybox init で起動検証済み(現在は openrc-init に移行、`/sbin/init → /usr/sbin/openrc-init`)
 - LFS 13.x の systemd 専用手順には従わない(手順は ch5/ch6/ch7 の一時システム構築までを利用し、最終システム側は自前方針)
 
-## ディレクトリ方針
+## コンソール・ログイン(M4b で確定)
 
-- v0 は FHS 準拠ベースで開始(`/bin` `/usr` `/etc` …)。bootstrap で LFS 手順をなぞりやすい
-- `/usr` merge(kiss 式の単一 `/usr`)への収束は、bootstrap が安定してから再検討する
+- シリアルコンソール ttyS0 に agetty → shadow の login(自動ログインは廃止)
+- OpenRC サービススクリプトの必須事項:
+  - shebang は **`#!/sbin/openrc-run`**(`#!/bin/sh` だと OpenRC が黙ってスキップする)
+  - supervise-daemon で agetty を動かすときは **`command_args_foreground`**(通常の `command_args` だと stdio が /dev/null に繋がり画面に出ない)
+- `/etc/securetty` に ttyS0 を許可、`/etc/profile` で PATH/PS1/umask を設定、`/etc/motd` でバナー
+- root パスワードは bootstrap 時に `chpasswd` で設定(現状 `zignos` — 実運用では必ず変更)
 
-## カーネル方針(M3)
+## カーネル方針
 
-- vanilla kernel(kernel.org)。LFS の本のバージョンに合わせる
-- 最小設定から開始(QEMU で起動するターゲット用の config をリポジトリ管理する)
-- initramfs の要否は M3 で判断(busybox init + ルート直マウントなら不要な見込み)
+- vanilla kernel(kernel.org)。LFS の本のバージョンに合わせる(現在 7.1.8)
+- 最小設定から開始(recipes/core/linux/qemu-x86_64.config の断片を allnoconfig にマージ)
+- **initramfs は使わない**。root はカーネルが直接マウントする
+- root デバイス指定は **PARTUUID**(`root=UUID=` はこの最小カーネルでは解決できない)。インストーラも PARTUUID を書き込む
+- 断片で忘れやすいシンボル(実走行で判明): `BLOCK`/`BLK_DEV`(virtio_blk の親メニュー)、`BINFMT_SCRIPT`(スクリプト init)、`BINFMT_MISC`(binfmt サービス)、`RTC_CLASS` + **`RTC_INTF_DEV`**(/dev/rtc0)、`SERIAL_8250_CONSOLE`、`DEVTMPFS_MOUNT`
 
 ## リリース・チャネル(スケッチ)
 
