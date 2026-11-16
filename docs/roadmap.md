@@ -100,6 +100,19 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M10: zpkg の USE フラグ(2026-11-17 完走)
+
+- [x] **options パッケージ** — `$ZPKG_ROOT/etc/zpkg/use.conf` + `make.conf`、`ZPKG_USE`/`ZPKG_CFLAGS`/`ZPKG_MAKEOPTS` の上書き(空文字でも明示すれば上書き)、`flag?pkg` の展開、オプションハッシュ
+- [x] **build** — レシピへ `ZPKG_USE` / `ZPKG_CFLAGS` / `ZPKG_MAKEOPTS` を渡し、binpkg キャッシュ名にオプションハッシュを付与
+- [x] **CLI** — `zpkg use [flag|-flag]...`、依存解決での条件付き依存展開、`meta.json` の `useflags` と `zpkg info` 表示
+- [x] 実機検証(2026-11-17):
+  - `zpkg use` 空 → `zpkg use demo` → `demo`、`zpkg use -demo` で解除
+  - `depends usetest`: USE 無し → `usetest` のみ / `ZPKG_USE=demo` → `usetest-dep usetest-make usetest`
+  - binpkg 名: `usetest-1.0.pkg.tar.gz`(オプション無し)/ `usetest-1.0-c906b4fc.pkg.tar.gz`(USE=demo)
+  - ビルド成果物のマーカーに `demo`、インストール後の `zpkg info usetest` に `useflags: demo`
+  - イメージ起動で `zpkg use` が動作
+- [ ] 次: パッケージ単位の USE(`package.use`)、`IUSE` による既定値/無効フラグ検証、hooks/triggers、slots 共存
+
 ## M9: zpkg v0.9(DB schema 2・world/upgrade)(2026-11-16 完走)
 
 - [x] **pkgdb schema 2** — `meta.json`(slot/repo/arch/installed/useflags/depends/builddepends)、tmp+rename の原子的書き込み。**v1 レコードはそのまま読める**(次の install で meta 付与)

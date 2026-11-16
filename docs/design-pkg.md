@@ -126,6 +126,18 @@ link <target> <path>
 - ソルバーなし。バージョン制約なし(名前のみ)。`provides`/`conflicts` は記録のみでまだ解決には使わない
 - 既にインストール済みのパッケージは build/install の対象からスキップ(`-f` で強制)
 
+## USE フラグ(v0.9)
+
+- 設定はターゲットルート配下:
+  - `$ZPKG_ROOT/etc/zpkg/use.conf` — 空白/改行区切りの USE フラグ(`#` コメント可)
+  - `$ZPKG_ROOT/etc/zpkg/make.conf` — `CFLAGS=...` / `MAKEOPTS=...`
+- 環境変数 `ZPKG_USE` / `ZPKG_CFLAGS` / `ZPKG_MAKEOPTS` がファイルより優先。**空文字でも「明示的に空」として上書き**する(`ZPKG_USE= zpkg build ...` でフラグ無効化)
+- **条件付き依存**: `depends` / `makedepends` に `flag?pkg` と書くと、フラグ有効時だけ pkg が依存に加わる
+- build スクリプトへ `ZPKG_USE`(空白区切り)・`ZPKG_CFLAGS`・`ZPKG_MAKEOPTS` を渡す。レシピ側はシェルで自由に分岐できる
+- binpkg キャッシュ名: オプションが1つでも設定されていれば `<name>-<version>[-rN]-<8hex>`。ハッシュは `USE` + `CFLAGS` + `MAKEOPTS` の sha256 先頭8桁。空なら従来名
+- インストール時、有効フラグを `meta.json` の `useflags` に記録し、`zpkg info` で表示
+- まだ無いもの: パッケージ単位の USE(`package.use` 相当)、`IUSE` による既定値・無効フラグの検証
+
 ## コマンド(v0.9)
 
 | コマンド | 内容 |
@@ -136,6 +148,7 @@ link <target> <path>
 | `info <pkg>...` | インストール済みメタデータと利用可能レシピ |
 | `owner <path>...` | パスの所有パッケージ |
 | `world` | 明示インストール一覧 |
+| `use [flag|-flag]...` | USE フラグの表示・編集(`-flag` で無効化) |
 | `depends/build/list/search` | 従来どおり |
 
 binpkg のキャッシュ名は `<name>-<version>[-rN].pkg.tar.gz`。revision が上がると別ファイルになる。
