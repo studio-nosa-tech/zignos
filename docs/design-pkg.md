@@ -13,7 +13,7 @@
 
 - slots 共存(複数バージョンの同時インストール)— メタデータの slot は記録済み
 - バイナリリポジトリの配布(index + 署名)— binpkg キャッシュはローカルに存在
-- world rebuild(`upgrade --newuse` による USE 変更時の自動再ビルド)
+
 - 制約付き依存(`>=foo-1.2`、`!bar`)と本格的な依存解決ソルバー(provides/conflicts は記録のみ)
 
 ## 全体像
@@ -149,7 +149,7 @@ link <target> <path>
 | コマンド | 内容 |
 |---|---|
 | `install [-f] [-p] [--asdeps] <pkg>...` | build/install。`-p` は pretend、`--asdeps` は world に追加しない |
-| `upgrade [-p] [pkg...]` | world(または指定 pkg)をレシピの版へ。`version.Compare(installed, recipe)` で判定 |
+| `upgrade [-p] [--newuse] [pkg...]` | world(または指定 pkg)をレシピの版へ。`version.Compare(installed, recipe)` で判定。`--newuse` は実効 USE フラグが変わったパッケージも再ビルド |
 | `remove <pkg>...` | 削除 + world から除去 |
 | `info <pkg>...` | インストール済みメタデータと利用可能レシピ |
 | `owner <path>...` | パスの所有パッケージ |

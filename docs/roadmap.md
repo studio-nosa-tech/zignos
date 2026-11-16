@@ -34,8 +34,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M14 | レシピ 18 個追加 + stage2 の base.list 化 | 完了(2026-11-17 実走行) | - |
 | M15 | linux-headers レシピ化(/usr 完全 zpkg 管理) | 完了(2026-11-17 実走行) | - |
 | M16 | man ページ環境(groff/man-db/man-pages) | 完了(2026-11-17 実走行) | - |
+| M17 | meson レシピ化 + upgrade --newuse | 完了(2026-11-17 実走行) | - |
 
-次の候補: `meson` レシピ化 / USE 変更時の自動再ビルド(`upgrade --newuse`)/ slots 共存 / binpkg リポジトリ配布 / 実機・KVM ブート検証 / man-db 以外のユーザー整備(chrony、NTP)。
+次の候補: chrony 等のユーザー整備(NTP)/ slots 共存 / binpkg リポジトリ配布 / 実機ブート検証(KVM は build VM で不可)。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -125,6 +126,20 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M17: meson レシピ化 + `upgrade --newuse`(2026-11-17 完走)
+
+- [x] **`core/meson` レシピ** — pip 無しのスタンドアロン導入: `mesonbuild/` を
+  インタプリタの site-packages へ、`meson.py` を `/usr/bin/meson` へ、man ページも同梱
+- [x] **openrc r1** — ビルド時にキャッシュから meson tarball を展開する前方式を廃止し、
+  システムの `meson setup` + `ninja` に移行(`makedepends: meson ninja`)。
+  `zpkg upgrade openrc` で再ビルド → `BOOT CHECK PASSED`(meson ビルド版 openrc で正常起動)
+- [x] **`zpkg upgrade --newuse`** — 実効 USE フラグ(package.use 含む)がインストール時の
+  `meta.useflags` と異なるパッケージを再ビルド。実機検証: フラグ変更で `rebuilding`
+  → 成果物のマーカーが変化、`--newuse` 無しは up to date のまま
+- [x] base.list 80 パッケージ(core 67 + main 14、desktop 0)
+- 備考: build VM に `/dev/kvm` が無い(ネステッド仮想化なし)→ KVM 検証は実機持ち込み課題
+- [ ] 次: chrony 等のユーザー整備(NTP — VM の時計ずれ対策)、slots 共存、binpkg リポジトリ配布
 
 ## M16: man ページ環境(2026-11-17 完走)
 
