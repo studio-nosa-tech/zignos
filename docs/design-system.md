@@ -43,6 +43,8 @@
 - **initramfs は使わない**。root はカーネルが直接マウントする
 - root デバイス指定は **PARTUUID**(`root=UUID=` はこの最小カーネルでは解決できない)。インストーラも PARTUUID を書き込む
 - 断片で忘れやすいシンボル(実走行で判明): `BLOCK`/`BLK_DEV`(virtio_blk の親メニュー)、`BINFMT_SCRIPT`(スクリプト init)、`BINFMT_MISC`(binfmt サービス)、`RTC_CLASS` + **`RTC_INTF_DEV`**(/dev/rtc0)、`SERIAL_8250_CONSOLE`、`DEVTMPFS_MOUNT`
+- **`SECCOMP` + `SECCOMP_FILTER` は必須**(OpenSSH 10.6 の privsep サンドボックスが `prctl(PR_SET_SECCOMP)` を使う)。無いと sshd は起動表示のまま接続直後に落ち、クライアントには `Connection closed` としか見えない
+- `KCONFIG_ALLCONFIG` は行順評価なので、依存先(例: `PROC_FS`)より後ろにシンボルを置く。レシピの `build` はマージ後の `.config` を grep して必須シンボルの消失を検出する
 
 ## リリース・チャネル(スケッチ)
 
