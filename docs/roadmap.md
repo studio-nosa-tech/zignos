@@ -100,6 +100,21 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M11: パッケージ単位 USE + フック(2026-11-17 完走)
+
+- [x] **package.use** — `/etc/zpkg/package.use`(`<pkg> flag -flag ...`)。実効フラグ = グローバル + パッケージトークン。binpkg のオプションハッシュもパッケージごとの実効値から計算
+- [x] **IUSE 検証** — レシピの `iuse` に無いフラグを `flag?pkg` で使うとエラー(タイポ検出)
+- [x] **CLI** — `zpkg use --package <pkg> [flag|-flag]...`(表示・編集)
+- [x] **レシピフック** — `post_install` / `post_remove` を実行。`ZPKG_ROOT=/` は直接、bash のあるルートは chroot、空ルートはホスト実行 + `ZPKG_ROOT` 環境
+- [x] **ldconfig トリガー** — install/remove 後に `<root>/usr/sbin/ldconfig` をベストエフォート実行
+- [x] 実機検証(2026-11-17):
+  - `use --package usetest demo` → `usetest: demo`、グローバルは空のまま
+  - その状態で `depends usetest` → `usetest-dep usetest-make usetest`、`-demo` で依存が消える
+  - `iuse` に無い `bogus?` → `conditional dependency uses flag "bogus", which is not in iuse`
+  - `post_install` が `post_install usetest 1.0 root=... use=demo` を記録、`post_remove` も実行
+  - イメージ起動で `zpkg use` / `use --package vim` が動作
+- [ ] 次: トランザクション(ジャーナル/ロールバック)、slots 共存、並列ビルド、USE 変更時の自動再ビルド
+
 ## M10: zpkg の USE フラグ(2026-11-17 完走)
 
 - [x] **options パッケージ** — `$ZPKG_ROOT/etc/zpkg/use.conf` + `make.conf`、`ZPKG_USE`/`ZPKG_CFLAGS`/`ZPKG_MAKEOPTS` の上書き(空文字でも明示すれば上書き)、`flag?pkg` の展開、オプションハッシュ

@@ -129,14 +129,17 @@ link <target> <path>
 ## USE フラグ(v0.9)
 
 - 設定はターゲットルート配下:
-  - `$ZPKG_ROOT/etc/zpkg/use.conf` — 空白/改行区切りの USE フラグ(`#` コメント可)
+  - `$ZPKG_ROOT/etc/zpkg/use.conf` — グローバル USE フラグ(空白/改行区切り、`#` コメント可)
+  - `$ZPKG_ROOT/etc/zpkg/package.use` — パッケージ単位の上書き(`<pkg> flag -flag ...`)
   - `$ZPKG_ROOT/etc/zpkg/make.conf` — `CFLAGS=...` / `MAKEOPTS=...`
+- 実効フラグ = グローバル + そのパッケージの `package.use` トークン(`-flag` で無効化)。ハッシュと binpkg 名も**パッケージごとの実効値**から計算する
+- レシピの `iuse` ファイルに「このレシピが理解するフラグ」を列挙する。`iuse` があるレシピで `flag?pkg` の flag が iuse に無ければ**エラー**(タイポ検出)
 - 環境変数 `ZPKG_USE` / `ZPKG_CFLAGS` / `ZPKG_MAKEOPTS` がファイルより優先。**空文字でも「明示的に空」として上書き**する(`ZPKG_USE= zpkg build ...` でフラグ無効化)
 - **条件付き依存**: `depends` / `makedepends` に `flag?pkg` と書くと、フラグ有効時だけ pkg が依存に加わる
 - build スクリプトへ `ZPKG_USE`(空白区切り)・`ZPKG_CFLAGS`・`ZPKG_MAKEOPTS` を渡す。レシピ側はシェルで自由に分岐できる
 - binpkg キャッシュ名: オプションが1つでも設定されていれば `<name>-<version>[-rN]-<8hex>`。ハッシュは `USE` + `CFLAGS` + `MAKEOPTS` の sha256 先頭8桁。空なら従来名
 - インストール時、有効フラグを `meta.json` の `useflags` に記録し、`zpkg info` で表示
-- まだ無いもの: パッケージ単位の USE(`package.use` 相当)、`IUSE` による既定値・無効フラグの検証
+- まだ無いもの: `IUSE` の既定値(`+flag` 記法)、無効フラグの黙殺ではなく警告化、USE 変更時の自動再ビルド
 
 ## コマンド(v0.9)
 
@@ -148,10 +151,28 @@ link <target> <path>
 | `info <pkg>...` | インストール済みメタデータと利用可能レシピ |
 | `owner <path>...` | パスの所有パッケージ |
 | `world` | 明示インストール一覧 |
-| `use [flag|-flag]...` | USE フラグの表示・編集(`-flag` で無効化) |
+| `use [flag|-flag]...` | グローバル USE の表示・編集(`-flag` で無効化) |
+| `use --package <pkg> [flag|-flag]...` | パッケージ単位 USE の表示・編集(`package.use`) |
 | `depends/build/list/search` | 従来どおり |
 
-binpkg のキャッシュ名は `<name>-<version>[-rN].pkg.tar.gz`。revision が上がると別ファイルになる。
+binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。revision や実効オプションが変わると別ファイルになる。
+
+## フック(hooks)
+
+レシピディレクトリに `post_install` / `post_remove`(任意、bash)を置くと、
+インストール直後 / 削除直後に実行される。渡される環境:
+
+```
+ZPKG_NAME ZPKG_VERSION ZPKG_ROOT ZPKG_USE
+```
+
+実行方法:
+
+- `ZPKG_ROOT=/` — ホスト上で直接実行(そのままターゲット)
+- ターゲットに `/usr/bin/bash` がある — `chroot <root> /usr/bin/env ... /usr/bin/bash -s`(スクリプトは stdin)
+- どちらでもない(テスト用の空ルート)— ホストの bash で `ZPKG_ROOT` を渡して実行
+
+さらに install/remove の後、`<root>/usr/sbin/ldconfig` があれば**ライブラリキャッシュを自動更新**する(ベストエフォート)。
 
 ## パッケージリポジトリ(zignos-recipes)
 
