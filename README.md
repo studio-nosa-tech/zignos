@@ -2,35 +2,67 @@
 
 > Beyond the Limits.
 
-独自系 Linux ディストリビューション。ゼロからビルドし、ソースベースのパッケージ管理を持つ実用ディストリを目指します。
+独自系 Linux ディストリビューション。ゼロからビルドし、ソースベースのパッケージ管理(zpkg)を持つ**ローリングリリース**の実用ディストリを目指します。
 
-## 目標
+## 現在できること(2026-11-17 時点)
 
-- **ゼロから**: LFS 方式の cross → temp chroot → native bootstrap を最初からレシピ化して自動化する
-- **ソースベース**: 全パッケージをソースからビルド。Gentoo Portage / Exherbo Paludis 相当の本格的なパッケージシステム(zpkg)を独自に持つ
-- **ローリングリリース**: 固定版は作らない。レシピツリーの HEAD が常に現在のリリースで、`zpkg upgrade` と `build-system.sh`(base.list)で追従する(設計: [design-bootstrap.md](docs/design-bootstrap.md))
-- **実用**: まず QEMU で起動するシステムを作り、その後 installer と実用パッケージを整備する
+- **79 パッケージのベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 + 常用ツール一式
+  - エディタ: vim / nano / less — シェル環境: bash / coreutils / tmux
+  - ネットワーク: dhcpcd / openssh / curl / wget / rsync / iproute2(`ip` / `ss`)
+  - ドキュメント: man-db + man-pages + groff(`man 2 open` が動く)
+  - スクリプト言語: python3 3.14(ssl/ctypes 対応)/ perl — ビルドツール: gcc / make / m4 / patch
+- **起動から運用まで**: GRUB → OpenRC → シリアルログイン(shadow)→ dhcpcd → sshd
+  - `zignos-install` で実ディスクへ自己インストール(実走行合格済み)、wheel ユーザー作成 + SSH 鍵配布、root の SSH ログインは無効
+  - 特権昇格は **doas**(`permit persist :wheel`)。sudo は main/ リポジトリに用意(好みで)
+- **zpkg**: ソースベース PM。依存解決・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)
+- **レシピツリーの HEAD が常に現在のリリース**。`zpkg upgrade`(システム)と `build-system.sh`(base.list 全量・冪等)で追従する
+
+## すぐ試す(QEMU)
+
+```bash
+# ビルド済みイメージを起動(シリアルコンソール)
+qemu-system-x86_64 -machine accel=tcg -m 1G \
+  -drive file=zignos-rootfs.img,format=raw,if=virtio \
+  -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
+  -device virtio-net-pci,netdev=net0 -nographic
+
+# コンソールログイン: root / zignos
+# SSH(インストーラが作ったユーザー): ssh -p 2222 <user>@127.0.0.1
+```
+
+起動後のパッケージ操作:
+
+```bash
+zpkg search vim        # レシピツリー(/usr/share/zignos/recipes 同梱)から検索
+zpkg info git          # 導入済みメタデータとレシピの版
+zpkg install <pkg>     # ビルドしてインストール(トランザクション)
+zpkg upgrade           # world をレシピの最新版へ
+zpkg recover           # 中断されたトランザクションの修復
+```
+
+実ディスクへのインストールは起動後に `zignos-install /dev/vdX`。
 
 ## リポジトリ構成(studio-nosa-tech org 配下・すべて Private)
 
 | リポジトリ | 内容 |
 |---|---|
 | [zignos](https://github.com/studio-nosa-tech/zignos) | プロジェクトトップ(このリポジトリ): ロードマップ・設計ドキュメント |
-| [zpkg](https://github.com/studio-nosa-tech/zpkg) | パッケージマネージャ本体(Go) |
-| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/`、`main/`) |
-| [zignos-build](https://github.com/studio-nosa-tech/zignos-build) | bootstrap・イメージ作成・QEMU 起動テストのスクリプト群 |
+| [zpkg](https://github.com/studio-nosa-tech/zpkg) | パッケージマネージャ本体(Go、単一静的バイナリ) |
+| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 79 パッケージ、`main/`、`desktop/`) |
+| [zignos-build](https://github.com/studio-nosa-tech/zignos-build) | bootstrap・base.list・イメージ/seed 作成・QEMU テストのスクリプト群 |
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン(M0–M4)と完了条件
-- [design-pkg.md](docs/design-pkg.md) — zpkg(パッケージマネージャ)設計
-- [design-system.md](docs/design-system.md) — システム設計(toolchain・init・カーネル方針)
-- [design-bootstrap.md](docs/design-bootstrap.md) — ブートストラップ設計(seed 方式・ローリングリリース)
-- [env.md](docs/env.md) — 開発環境構築ガイド(Linux VM)
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M16 の記録と次の課題
+- [design-pkg.md](docs/design-pkg.md) — zpkg 設計(レシピ形式・DB schema 2・USE・フック・トランザクション)
+- [design-system.md](docs/design-system.md) — システム設計(init・コンソール/SSH・特権昇格・カーネル方針)
+- [design-bootstrap.md](docs/design-bootstrap.md) — bootstrap 設計(seed 方式・ローリングリリース・base.list)
+- [env.md](docs/env.md) — 開発環境構築ガイド + ビルド VM の運用メモ
 
 ## ステータス(詳細は [roadmap.md](docs/roadmap.md))
 
-- **M0–M4b**: bootstrap 自動化・zpkg 自家ホスト・QEMU 起動・OpenRC・GRUB イメージ・installer 自己インストール — 完走
-- **M5–M8**: dhcpcd + SSH(ホストからログイン実証)・doas デフォルト + sudo は main・常用ツール(vim/git/curl/iproute2 等)・seed 方式 — 完走
-- **M9–M12**: zpkg の進化(DB schema 2・world/upgrade・USE フラグ・package.use/IUSE・フック・トランザクション/ロールバック) — 完走
-- **次**: LFS 依存の完全脱却(stage2 の base.list 化・linux-headers レシピ化)・slots 共存・binpkg 配布
+- **M0–M4b**(2026-11-15/16): bootstrap 自動化・zpkg 自家ホスト・QEMU 起動・OpenRC・GRUB イメージ・installer 自己インストール — 完走
+- **M5–M8**(2026-11-16): dhcpcd + SSH・doas デフォルト + sudo は main・installer のユーザー作成と SSH 硬化・常用ツール + seed 方式 — 完走
+- **M9–M12**(2026-11-16/17): zpkg v0.9 → 進化(DB schema 2・world/upgrade・USE・package.use/IUSE・フック・トランザクション) — 完走
+- **M13–M16**(2026-11-17): base.list 一本化 + ローリング方針明記・レシピ 18 個追加 + stage2 の base.list 化・linux-headers レシピ化(/usr 完全 zpkg 管理)・man ページ環境 — 完走
+- **次**: meson レシピ化(pip 無しでの python モジュール配布)・USE 変更時の自動再ビルド・slots 共存・binpkg リポジトリ配布・実機/KVM 検証

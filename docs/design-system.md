@@ -1,12 +1,15 @@
 # ZIGNOS システム設計(toolchain・init・カーネル方針)
 
-ステータス: 方針メモ。M2/M3 の着手時に決定事項を確定させる。
+ステータス: 決定事項の集約。詳細・履歴は roadmap.md の各マイルストーン節と
+design-bootstrap.md(seed 方式・ローリング)を参照。
 
 ## ツールチェーン方針
 
-- LFS 13.1(2026-09 安定版)の手順を参照し、cross → temp chroot → native の 3 段階をレシピ化する
-- バージョンはビルド時に LFS 13.1 の本の該当バージョンにピン留めする(書籍がバージョン整合の真の情報源)
+- **レシピが唯一の真実**: パッケージの版・フラグ・パッチは ZIGNOS が決める。LFS 13.1
+  の本は cross bootstrap(stage0/1)を作る時の参考にすぎない(2026-11-17 確定)
 - libc は **glibc** から開始(実用ディストリ目標・LFS 手順の流用が最も容易)。musl 系への移行は将来の検討事項
+- /usr 配下は完全に zpkg 管理(2026-11-17、linux-headers レシピ化で確定)。LFS 依存は
+  cross toolchain の「構築手順」のみ
 
 ## init システム(決定: OpenRC 本命 / busybox init は M3 の起動検証用)
 

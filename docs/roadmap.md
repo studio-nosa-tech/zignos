@@ -1,6 +1,18 @@
 # ZIGNOS ロードマップ
 
 マイルストーンごとに完了条件を明記する。進捗はこのファイルのチェックボックスで管理する。
+M2 以降の各節は**実走行の記録**(実走行で判明した修正を含む)でもある。現状サマリは
+[README.md](../README.md) の「ステータス」も参照。
+
+## 現在のシステム(2026-11-17)
+
+- **79 パッケージ**(base.list = `zignos-build/base.list` が唯一の定義)/ 12G ブータブルイメージ
+- 起動: BIOS → GRUB 2.14 → kernel 7.1.8 → OpenRC 0.64.1 → シリアルログイン(shadow)
+- ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
+- 運用: doas(wheel)/ man / vim / nano / tmux / python3 / perl / git / curl / wget / rsync
+- zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション
+- bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
+- リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`
 
 | # | マイルストーン | 状態 | 目安 |
 |---|---|---|---|
@@ -10,6 +22,20 @@
 | M3 | 起動イメージ(kernel + init + rootfs) | 完了(2026-11-15 QEMU 実走行) | 1 週 |
 | M4a | init 本格化: OpenRC 導入 | 完了(2026-11-15 QEMU 実走行) | - |
 | M4b | 実用化: installer・自己インストール・login 運用 | 完了(2026-11-16 実走行) | 継続 |
+| M5 | ネットワーク + SSH(dhcpcd・openssh) | 完了(2026-11-16 実走行) | - |
+| M6 | ユーザー管理 + SSH 硬化(installer が wheel ユーザー作成) | 完了(2026-11-16 実走行) | - |
+| M7 | 特権昇格(doas デフォルト / sudo は main) | 完了(2026-11-16 実走行) | - |
+| M8 | 常用ツール拡充 + seed 方式 | 完了(2026-11-16 実走行) | - |
+| M9 | zpkg v0.9(DB schema 2・world/upgrade) | 完了(2026-11-16 実走行) | - |
+| M10 | zpkg USE フラグ | 完了(2026-11-17 実走行) | - |
+| M11 | zpkg package.use/IUSE + レシピフック | 完了(2026-11-17 実走行) | - |
+| M12 | zpkg トランザクション | 完了(2026-11-17 実走行) | - |
+| M13 | base.list 一本化 + ローリングリリース方針 | 完了(2026-11-17) | - |
+| M14 | レシピ 18 個追加 + stage2 の base.list 化 | 完了(2026-11-17 実走行) | - |
+| M15 | linux-headers レシピ化(/usr 完全 zpkg 管理) | 完了(2026-11-17 実走行) | - |
+| M16 | man ページ環境(groff/man-db/man-pages) | 完了(2026-11-17 実走行) | - |
+
+次の候補: `meson` レシピ化 / USE 変更時の自動再ビルド(`upgrade --newuse`)/ slots 共存 / binpkg リポジトリ配布 / 実機・KVM ブート検証 / man-db 以外のユーザー整備(chrony、NTP)。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -266,9 +292,10 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ## その後: zpkg v1 方向
 
-同一 Go コードベースで段階拡張:
+同一 Go コードベースで段階拡張。USE フラグ・world・upgrade・トランザクションは
+v0.9 として実装済み(M9–M12):
 
-- USE フラグ(ビルド時オプション)
-- slots(同名複数バージョン共存)
-- 本格的依存解決ソルバー
-- 署名付きリポジトリ・world rebuild
+- slots(同名複数バージョン共存)— メタデータの slot は準備済み
+- 本格的依存解決ソルバー(制約付き依存・provides/conflicts の解決)
+- 署名付きリポジトリ・binpkg の配布(index + 公開)
+- world rebuild(`upgrade --newuse`: USE 変更時の自動再ビルド)

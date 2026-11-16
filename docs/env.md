@@ -75,3 +75,43 @@ qemu-system-x86_64 -m 2G -smp 2 \
   -drive file=rootfs.img,format=raw \
   -nographic
 ```
+
+## ビルド VM 運用メモ(実走行で学んだこと、2026-11-17)
+
+build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
+
+- **`/tmp` は tmpfs**。イメージ(12G)や seed(3〜5GB)は必ず `/var/tmp` 等の実
+  ディスクへ。tmpfs が満杯になると展開が静かに壊れる(0 バイトのバイナリが出来る)
+- **`git pull` はリポジトリ所有者(suiren)で実行**する。root で pull すると
+  dubious ownership で失敗し、`set -e` 無しのスクリプトは古いレシピのまま
+  ビルドを続けてしまう(M5 で実害あり)
+- **sudo は `sudo -S -p ""` に stdin パイプ**。自動化は
+  `sudo -S -p '' sh -c 'nohup ... & echo STARTED'` の形
+- **root が書いたログファイルは root 専用になる**(`fs.protected_regular`)。
+  root 実行ジョブのログを再利用する前に `rm` するか、root 専用パスを使う
+- **QEMU の残留プロセスは `pkill -9 -f '[q]emu-system'`**(ブラケット記法。素の
+  パターンは自分自身にマッチして自殺する)
+- **TCG は時々 `IO-APIC + timer doesn't work!` パニック**を出す。同一イメージの
+  再起動では再現しない — 起動テストは再試行前提
+- **VM の時計がずれる**(サスペンド復帰後など)→ タイムスタンプが未来の警告が
+  tar に出る。chrony 等の NTP で解消(レシピ追加候補)
+- **ヘルパースクリプトで chroot する場合 `exec chroot` は禁止**。EXIT トラップが
+  走らず /dev・/proc・/sys のマウントが残り、後続の `rm -rf` がホスト側の
+  /dev を壊す(M16 で実害あり)。`zignos-enter.sh` は残存マウントを検出して
+  アンマウント/中断するガードを持つ
+- **監視 watcher は常に 1 本まで**。修正のたびに増やすと古いのが残る
+
+## クイックスタート(VM 上でシステムを更新する)
+
+```bash
+# レシピツリーを最新に
+cd ~/zignos/zignos-recipes && git pull
+
+# bootstrap ツリー($LFS)を base.list の最新へ(冪等)
+sudo ./build-system.sh /mnt/lfs
+
+# イメージを作り直して起動テスト
+sudo ./make-image.sh && ./qemu-test.sh check
+```
+
+seed 方式(LFS 手順なし)の入口は [design-bootstrap.md](design-bootstrap.md)。
