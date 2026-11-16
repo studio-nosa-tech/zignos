@@ -66,7 +66,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **GRUB 2.14 レシピ + パーティション済みブータブルイメージ** — make-image.sh が MBR パーティション + システムコピー + GRUB core.img 手動導入(prefix `(hd0,msdos1)/boot/grub` を grub-mkimage で明示)+ serial grub.cfg
 - [x] **QEMU GRUB ブート — 2026-11-15 `BOOT CHECK PASSED`**(BIOS → GRUB → kernel → OpenRC → agetty)
 - [x] **zpkg バイナリキャッシュ**(Portage buildpkg 相当): ビルド成功時に destroot を `$ZPKG_CACHE/binpkgs/<name>-<version>.pkg.tar.gz` に pack、install は一致する binpkg を再利用(`ZPKG_NO_BINPKG=1` で強制ソースビルド)。grub で実走行確認
-- [ ] installer(実ディスク版: パーティション + rootfs 展開 + GRUB)
+- [x] **installer(実ディスク版)** — `zignos-install [--yes] /dev/sdX`: MBR 1パーティション + 実行中システムのコピー + GRUB 導入 + PARTUUID の fstab/grub.cfg。**2026-11-16 実走行合格**: ゲスト内で空白 8G ディスクへインストール → そのディスクを GRUB 単体起動して `TARGET-BOOT-OK 7.1.8`(ログイン込み)。イメージには `/usr/sbin/zignos-install` として同梱
 - [~] initscripts の本格化 — **shadow 導入済み(2026-11-16)**: login/passwd/su/chpasswd がシリアルコンソールで動作(root/zignos で自動ログインテスト合格)、自動ログイン廃止。残: ca-certificates、openssh 方向
 - [x] stock OpenRC サービスの依存整備 — **2026-11-15 完走: boot runlevel 16 サービス中 15 が [ ok]**(残 1: hwclock の RTC 認識 — カーネル設定は適用済み、要調査)
 - [x] 追加レシピ: `procps 4.0.7`(sysctl/ps)、`kbd 2.10.0`(keymaps)、`inetutils 2.8`(ifconfig/loopback)、`autoconf 2.73`(kbd testsuite 用)、`libcap`
@@ -75,8 +75,9 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] network/netmount サービスを runlevel から除去(未整備のため)
 - [x] stray symlink `/usr/libexec/rc/console → /proc/self/mounts` を除去(save-keymaps がディレクトリ作成に失敗していた原因)
 - [x] 追加レシピ(2026-11-16): `shadow 4.20.2`(yescrypt)+ `libxcrypt 4.5.2`(shadow の依存)
-- [ ] 残レシピ: ca-certificates(chroot 内 https fetch 用)、openssh 方向
-- [ ] デバイス管理の比較決定(mdev 現状維持 vs eudev)
+- [x] ca-certificates(Mozilla bundle via curl.se)— chroot 内の zpkg https fetch が TLS 検証付きで成功することを確認
+- [ ] openssh 方向(リモート運用)
+- [x] デバイス管理: **mdev 継続**を決定(比較表と判断理由は design-system.md。USB hotplug・永続命名が要る時点で eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
 
 ### M4b-3 実走行で修正したもの(2026-11-15)
@@ -95,7 +96,9 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - grub-install の loop probing は chroot 環境で誤った UUID を埋め込む → **grub-mkimage による手動 core.img + dd 導入**に変更
 - qemu-test: KERNEL 未指定時は GRUB ブート(直接 kernel ブートも `KERNEL=` で残存)
 - make-image: `$LFS/dev` はホスト `/dev` の bind なので `umount $LFS/dev/pts` がホストの devpts を外すことがある(「sudo: unable to allocate pty」)→ 自己修復ガード(mountpoint チェック + devpts 再マウント)を追加
-- 細かい残課題: hwclock サービスの RTC 認識(カーネル設定は適用済み、要調査)、network サービスは未設定で除去済み
+- **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
+- **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
+- network サービスは未設定で除去済み
 
 ## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
 
