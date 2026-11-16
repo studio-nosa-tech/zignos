@@ -105,6 +105,8 @@ zignos-recipes/
 
 zpkg はカテゴリディレクトリを `ZPKG_REPOS` に指定して使う。複数リポジトリ(overlay、例: 個人用フォーク)は `ZPKG_REPOS` の複数指定で自然にサポート(先頭優先)。
 
+インストール済みシステムでは **レシピツリーを `/usr/share/zignos/recipes/{core,main,desktop}` に同梱**し、`ZPKG_REPOS` 未設定時はこの3カテゴリを自動で検索する(gentoo の `/var/db/repos` 相当)。したがってビルド済みイメージでも `zpkg search` / `zpkg install <pkg>` がそのまま動く。`ZPKG_REPOS` を明示すれば上書きできる(開発時のソースツリー、overlay など)。
+
 ## bootstrap チェーン(M2)
 
 分担方針: **転送用ツールチェーンの固定手順は bootstrap.sh(zignos-build)が LFS 13.1 に忠実に実行し、最終システムは zpkg レシピで組み立てる**。

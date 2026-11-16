@@ -105,7 +105,8 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **doas 6.8.2(core、デフォルト)** — OpenDoas。`--without-pam`(shadow 認証)+ `--with-timestamp`(persist は `/run/doas` を使用)。4755 root:root、`/etc/doas.conf` は `permit persist :wheel`
 - [x] **sudo 1.9.17p2(main、リポジトリのみ)** — configure 既定の shadow 認証。`--disable-log-client --disable-log-server` で **OpenSSL を使わない**: 1.9.17p2 の `hostcheck.c` は `ASN1_STRING` の内部構造に触れており OpenSSL 4.0 でコンパイルできない。ログ/TLS は使わないので sudo 内蔵 SHA-2 で十分。wheel 用 sudoers を同梱
 - [x] **zpkg の setuid 保持** — `open(2)` は setuid/setgid を無視するため install で明示的に chmod、binpkg は `tar.FileInfoHeader` でモードを保存。これが無いと doas/sudo がただの実行ファイルになる
-- [x] 実走行検証(2026-11-16): doas はコンソールで zuser(wheel)→`doas id`→`uid=0(root)`、sudo は chroot 内で `sudo -S id`→`uid=0(root)`(その後 sudo はイメージから除去)。清浄イメージはコピーを起動して doas 4755・テストユーザー不在を確認
+- [x] **レシピツリーの同梱** — イメージの `/usr/share/zignos/recipes/{core,main,desktop}` にレシピを収録し、`ZPKG_REPOS` 未設定時は zpkg が自動で検索(gentoo の `/var/db/repos` 相当)。ゲストで `zpkg search sudo` → `main sudo 1.9.17p2`、`zpkg install sudo` がレシピ同梱だけで解決することを確認
+- [x] 実走行検証(2026-11-16): doas はコンソールで zuser(wheel)→`doas id`→`uid=0(root)`、sudo は chroot 内で `sudo -S id`→`uid=0(root)`(その後 sudo はイメージから除去)。清浄イメージはコピーを起動して doas 4755・テストユーザー不在を確認。ゲスト内 sudo のフルビルドは TCG で時間切れ(ビルド自体は chroot で実証済み)
 - [ ] ベースシステムのパッケージ一覧が `stage2.sh` + 手動インストールに分散している → `base.list` に一本化する(再現性の課題)
 
 ## M6: ユーザー管理と SSH 硬化(完了条件 — 2026-11-16 完走)
