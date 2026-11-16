@@ -105,7 +105,11 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **main にツールを追加**: `libmnl 1.0.5` / `iproute2 6.19.0`(ip/ss/tc)/ `less 710` / `nano 9.3` / `vim 9.2.1355`(コンソール版、vi リンク付き)/ `curl 8.23.0` / `git 2.56.1`
 - [x] 依存関係: iproute2→libmnl、less/nano/vim→ncurses、curl→openssl+zlib、git→curl+zlib。git の https は curl 経由(OpenSSL)
 - [x] **seed 方式の導入(LFS 依存からの脱却・第一歩)**: `make-seed.sh`(現システム→tar.gz)と `zignos-enter.sh`(展開先に mount+chroot)。**cross bootstrap は seed を作るためのメンテナ専用経路**と位置づけ、利用者・開発者は seed から入って zpkg で拡張する。設計は `docs/design-bootstrap.md`
-- [x] 実走行検証(2026-11-16): chroot で全ツールをビルド・インストールし、`ip -V` / `less` / `nano` / `vim` / `curl` / `git --version`、`curl -sI https://example.com`、`git ls-remote https://github.com/git/git` を確認。イメージに同梱し、コピー起動で動作確認
+- [x] 実走行検証(2026-11-16):
+  - chroot: 全ツールをビルド・インストール、`ip -V` / `less` / `nano` / `vim` / `curl` / `git --version`、`curl -sI https://example.com`(200)、`git ls-remote https://github.com/git/git` を確認
+  - イメージ起動(コピー): `iproute2-6.19.0` / `less 710` / `VIM 9.2` / `curl 8.23.0 (OpenSSL 4.0.1, zlib 1.3.2)` / `git 2.56.1`
+  - seed: `make-seed.sh` → `/var/tmp` に展開 → `zignos-enter.sh` で **zpkg 55 パッケージ**・`git`・`ip`・`vim` を確認、終了後に vfs マウント残存ゼロ
+  - 注意: build VM の `/tmp` は tmpfs(7.9GB)。イメージ/seed は `/var/tmp` を使う(満杯になると展開が壊れる)
 - [ ] `base.list` の一本化 / seed からの world rebuild / cross bootstrap の完全独立(`docs/design-bootstrap.md` の残作業)
 
 ## M7: 特権昇格(doas デフォルト + sudo は main)(2026-11-16 完走)
