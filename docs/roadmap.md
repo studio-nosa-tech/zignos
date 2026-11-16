@@ -35,8 +35,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M15 | linux-headers レシピ化(/usr 完全 zpkg 管理) | 完了(2026-11-17 実走行) | - |
 | M16 | man ページ環境(groff/man-db/man-pages) | 完了(2026-11-17 実走行) | - |
 | M17 | meson レシピ化 + upgrade --newuse | 完了(2026-11-17 実走行) | - |
+| M18 | chrony(NTP 同期) | 完了(2026-11-17 実走行) | - |
 
-次の候補: chrony 等のユーザー整備(NTP)/ slots 共存 / binpkg リポジトリ配布 / 実機ブート検証(KVM は build VM で不可)。
+次の候補: slots 共存 / binpkg リポジトリ配布 / 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -126,6 +127,18 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M18: chrony(2026-11-17 完走)
+
+- [x] **`core/chrony 4.9` レシピ** — pool 同期 + `rtcsync`(RTC をカーネルに同期)+
+  `makestep`(大きい偏りは段階補正せず飛ばす)。chrony アカウント(uid/gid 45)は
+  initscripts、drift ディレクトリの chown は `post_install` フック
+- [x] **initscripts r2** — chrony アカウント + `chronyd` サービス(supervise-daemon、
+  `after dhcpcd`)+ default runlevel
+- [x] base.list 81 パッケージ(core 68 + main 14)
+- [x] 実走行検証(2026-11-17): ゲスト起動で `Starting chronyd [ ok ]`、
+  **`chronyc sources` が `^* ntp-jp.vulp.ca`(同期済みマーク、Stratum 3)** —
+  QEMU slirp 経由で実際に NTP 同期している。VM の時計ずれ問題の解消も期待
 
 ## M17: meson レシピ化 + `upgrade --newuse`(2026-11-17 完走)
 
