@@ -67,7 +67,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **QEMU GRUB ブート — 2026-11-15 `BOOT CHECK PASSED`**(BIOS → GRUB → kernel → OpenRC → agetty)
 - [x] **zpkg バイナリキャッシュ**(Portage buildpkg 相当): ビルド成功時に destroot を `$ZPKG_CACHE/binpkgs/<name>-<version>.pkg.tar.gz` に pack、install は一致する binpkg を再利用(`ZPKG_NO_BINPKG=1` で強制ソースビルド)。grub で実走行確認
 - [x] **installer(実ディスク版)** — `zignos-install [--yes] /dev/sdX`: MBR 1パーティション + 実行中システムのコピー + GRUB 導入 + PARTUUID の fstab/grub.cfg。**2026-11-16 実走行合格**: ゲスト内で空白 8G ディスクへインストール → そのディスクを GRUB 単体起動して `TARGET-BOOT-OK 7.1.8`(ログイン込み)。イメージには `/usr/sbin/zignos-install` として同梱
-- [~] initscripts の本格化 — **shadow 導入済み(2026-11-16)**: login/passwd/su/chpasswd がシリアルコンソールで動作(root/zignos で自動ログインテスト合格)、自動ログイン廃止。残: ca-certificates、openssh 方向
+- [x] initscripts の本格化 — **shadow 導入済み(2026-11-16)**: login/passwd/su/chpasswd がシリアルコンソールで動作(root/zignos で自動ログインテスト合格)、自動ログイン廃止。ca-certificates・openssh は完了(M5)
 - [x] stock OpenRC サービスの依存整備 — **2026-11-15 完走: boot runlevel 16 サービス中 15 が [ ok]**(残 1: hwclock の RTC 認識 — カーネル設定は適用済み、要調査)
 - [x] 追加レシピ: `procps 4.0.7`(sysctl/ps)、`kbd 2.10.0`(keymaps)、`inetutils 2.8`(ifconfig/loopback)、`autoconf 2.73`(kbd testsuite 用)、`libcap`
 - [x] kernel 断片: `BINFMT_MISC`(binfmt サービス)、`RTC_CLASS`/`RTC_DRV_CMOS`/`RTC_HCTOSYS`(hwclock)
@@ -76,7 +76,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] stray symlink `/usr/libexec/rc/console → /proc/self/mounts` を除去(save-keymaps がディレクトリ作成に失敗していた原因)
 - [x] 追加レシピ(2026-11-16): `shadow 4.20.2`(yescrypt)+ `libxcrypt 4.5.2`(shadow の依存)
 - [x] ca-certificates(Mozilla bundle via curl.se)— chroot 内の zpkg https fetch が TLS 検証付きで成功することを確認
-- [ ] openssh 方向(リモート運用)
+- [x] openssh 方向(リモート運用)— M5 で完了(sshd + ホストからの SSH ログイン検証)
 - [x] デバイス管理: **mdev 継続**を決定(比較表と判断理由は design-system.md。USB hotplug・永続命名が要る時点で eudev)
 - [ ] リポジトリの公開方法(その時点で Private → Public 判断)
 
@@ -99,6 +99,25 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M5: ネットワークと SSH(完了条件 — 2026-11-16 完走)
+
+- [x] **dhcpcd 10.5.2 レシピ + 独自 OpenRC サービス `dhcpcd`** — net-scripts を入れていないため stock の `network` サービス(modules=dhcpcd)は使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`provide net` で netmount 等の依存を満たす
+- [x] **openssl 4.0.1 / openssh 10.6p2 レシピ**(openssh は openssl 依存)
+- [x] **sshd サービス** — 初回起動時に ed25519 ホスト鍵を生成、`/run/sshd` を checkpath で作成。現段階は `PermitRootLogin=yes`(ユーザー管理を入れるまで)
+- [x] **ベースアカウントの所有権を initscripts に集約** — `/etc/passwd`(root/sshd/nobody)と `/etc/group`(tty/sshd/utmp/nogroup 等)は initscripts レシピが提供し、openssh は触らない
+- [x] **カーネル: `SECCOMP` + `SECCOMP_FILTER`** — 無いと OpenSSH 10.6 の privsep サンドボックスが `prctl(PR_SET_SECCOMP)` で EINVAL になり、sshd は「起動 [ ok ]」のまま接続直後に落ちる(クライアントには `Connection closed` としか見えない)
+- [x] **zpkg: `build -f` / `install -f`** — 同一バージョンでも明示ターゲットを強制再ビルド・再インストール(依存はスキップ)
+- [x] 実走行検証(2026-11-16): QEMU user-mode NIC + ポート転送でホストから `ssh -p 2222 root@127.0.0.1` → **`RESULT=SSH_OK`**、dhcpcd が `/etc/resolv.conf` に 10.0.2.3 を書き込み(eth0 は 10.0.2.15)
+- [x] イメージ再生成 + `qemu-test.sh check`(ログイン込み)合格
+
+### M5 実走行で修正したもの(2026-11-16)
+
+- レシピ更新 → 再インストールの順序を守る。古いレシピで先に再インストールすると古いファイル所有権が再登録され、新しいパッケージが `already owned by ...` で入らない(openssh の passwd 問題)
+- **root で `git pull` すると dubious ownership で失敗**し、`set -e` の無いスクリプトが古いレシピのままビルドを続ける → pull はリポジトリ所有者で実行し、ビルドスクリプトは `set -e` にする
+- `KCONFIG_ALLCONFIG` は行順評価。依存先(`PROC_FS` 等)より後ろにシンボルを置き、レシピの `build` がマージ後の `.config` を grep して必須シンボルの消失を検出する
+- TCG で稀に `Kernel panic - not syncing: IO-APIC + timer doesn't work!` が出る(同一イメージの再起動では再現せず)。起動テストは再試行前提で運用する
+- make-image の `${stage:?}`(小文字)タイポで usr-merge 分岐が落ちる / EXIT トラップが終了コードを潰す → 両方修正
 
 ## M4a: OpenRC 導入(完了条件 — 2026-11-15 完走)
 

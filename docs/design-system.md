@@ -35,6 +35,14 @@
   - supervise-daemon で agetty を動かすときは **`command_args_foreground`**(通常の `command_args` だと stdio が /dev/null に繋がり画面に出ない)
 - `/etc/securetty` に ttyS0 を許可、`/etc/profile` で PATH/PS1/umask を設定、`/etc/motd` でバナー
 - root パスワードは bootstrap 時に `chpasswd` で設定(現状 `zignos` — 実運用では必ず変更)
+- ベースアカウントは **initscripts レシピが所有する**(`/etc/passwd` の root/sshd/nobody、`/etc/group` の tty/sshd/utmp/nogroup 等)。個別パッケージのレシピはアカウントファイルを出さない — 部分的なファイルを destroot に置くと、インストール時に既存の `/etc/passwd` を丸ごと置き換えてしまう
+
+## ネットワーク・SSH(M5 で確定)
+
+- **DHCP は dhcpcd を直接サービス化**する(`initscripts/init.d/dhcpcd`)。net-scripts を導入していないため stock の `network` サービスは使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`after mdev`、`provide net`
+- **sshd**(`initscripts/init.d/sshd`): `after dhcpcd`、`use net dns logger`。`start_pre` で `/run/sshd` を作り、ed25519 ホスト鍵が無ければ `ssh-keygen` で生成(イメージに鍵を同梱しないので、インストールごとに固有鍵になる)
+- 当面 `PermitRootLogin=yes`(パスワード/鍵ログイン)。一般ユーザー管理と `authorized_keys` 配布は次の課題
+- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
 
 ## カーネル方針
 
