@@ -17,6 +17,10 @@ ZIGNOS は**ローリングリリース**を狙う。固定版(numbered release)
     version 比較で新しければ入れ直す)
   - ビルドホスト・seed・レスキュー: `build-system.sh <root>` — **base.list** を
     全量適用する。zpkg は導入済みをスキップするので冪等で、何度でも走らせてよい
+- **運用ルール: レシピの内容(パッチ・configure フラグ・同梱ファイル)を変えたら
+  revision(`-rN`)を上げる。** binpkg のキャッシュキーに revision が含まれるので
+  古いビルドが再利用されず、`upgrade` が確実に新しい内容を配信する
+  (実証: M16 の man-pages crypt 競合修正)
 - **スナップショット**: レシピツリーの git タグが「その時点のリリース状態」。
   seed tarball(`make-seed.sh`)はスナップショットのバイナリ配布形態
 - `base.list`(zignos-build)が「ベースシステムとは何か」の唯一の定義。

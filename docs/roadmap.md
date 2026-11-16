@@ -100,6 +100,15 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M16: man ページ環境(2026-11-17 完走)
+
+- [x] **man チェーン 5 レシピ** — core/: `groff 1.25.0`(troff フォーマッタ)`gdbm 1.26`(man-db のキャッシュ DB)`libpipeline 1.5.8` `man-db 2.13.2`(`--enable-cache-owner=bin`、`--with-groff`)/ `man-pages 6.20-r1`(セクション 2/3 など)
+- [x] **bin アカウントを initscripts に追加**(uid/gid 1、man-db のキャッシュ所有者)+ **revision r1 へ更新**
+- [x] **`zpkg upgrade initscripts` をドッグフーディング** — revision による rolling 更新が実機で初めて動作(r0→r1 再ビルド・再インストール、passwd/group のトランザクション置換)
+- [x] **man-pages の crypt(3) 競合** — libxcrypt が crypt.3 を所有 → LFS と同じく `rm man3/crypt*`。古い binpkg(crypt.3 含む)が再利用されたため **revision 1 に bump**して binpkg キーを無効化 — 「レシピ内容変更 → revision を上げる」運用の実証
+- [x] base.list 79 パッケージ。実走行検証: chroot + ゲスト起動で `man ls` / `man 2 open` / `man 3 printf` が整形表示
+- [ ] 次: meson レシピ化(pip が無いことが障壁)、USE 変更時の自動再ビルド、slots 共存、binpkg リポジトリ配布
+
 ## M15: linux-headers レシピ化(2026-11-17 完走)
 
 - [x] **`core/linux-headers` レシピ** — linux と同じ tarball から `make headers` + `headers_install`。stage0 が `$LFS/usr` へ直コピーしていた kernel headers を同版数(7.1.8)で採用(adopt)
