@@ -67,13 +67,36 @@ recipes/core/<pkg>/
 - 直接 `$ZPKG_ROOT` に書くのは禁止(マニフェストが取れないため)
 - 実行は `bash <recipe>/build`、カレントディレクトリ = ソース展開先
 
-## パッケージ DB 形式
+## パッケージ DB 形式(schema 2)
 
 ```
 $ZPKG_DB/<name>/
-├── version     # インストール済みバージョン
+├── version     # インストール済みバージョン(pkgver[-rN]。v1 互換)
+├── meta.json   # schema 2 のメタデータ
 └── manifest    # ファイル一覧
 ```
+
+`meta.json`:
+
+```json
+{
+  "schema": 2,
+  "name": "doas",
+  "version": "6.8.2",
+  "revision": 0,
+  "slot": "0",
+  "repo": "/sources/zignos-recipes/core",
+  "arch": "amd64",
+  "installed": "2026-11-16T03:45:23Z",
+  "useflags": [],
+  "depends": [],
+  "builddepends": []
+}
+```
+
+- **v1 互換**: `meta.json` が無いレコードは v1 として読み、version ファイルから `-rN` を分離する。次の install で meta が書かれる(一括マイグレーション不要)
+- 書き込みは `tmp` + `rename` で原子的に行う
+- `world` ファイル(明示インストール集合)は `$ZPKG_DB/world` に置く(1行1パッケージ、ソート済み)
 
 manifest の 1 行形式(空白区切り。v0 はパスに空白を含めない):
 
@@ -85,11 +108,37 @@ link <target> <path>
 
 `<path>` はルート(`$ZPKG_ROOT`)からの相対パス。
 
-## 依存解決(v0)
+## レシピの任意メタデータ(size 2)
 
-- `depends` ファイルの宣言に従い DFS でトポロジカルソート(依存が先、循環はエラー)
-- ソルバーなし。バージョン制約なし(名前のみ)
-- 既にインストール済みのパッケージは build/install の対象からスキップ
+| ファイル | 意味 | 既定 |
+|---|---|---|
+| `revision` | レシピ改訂番号(`-rN`) | 0 |
+| `slot` | 共存スロット(将来の複数バージョン用) | `0` |
+| `provides` | 提供する virtual 名(1行1個) | なし |
+| `conflicts` | 同時に入れてはいけないパッケージ | なし |
+| `makedepends` | ビルド時のみ必要な依存(1行1個) | なし |
+
+`depends` は実行時依存。ビルド順序には `depends` + `makedepends` の両方を使う。
+
+## 依存解決(v0.9)
+
+- `depends`(+`makedepends`)の宣言に従い DFS でトポロジカルソート(依存が先、循環はエラー)
+- ソルバーなし。バージョン制約なし(名前のみ)。`provides`/`conflicts` は記録のみでまだ解決には使わない
+- 既にインストール済みのパッケージは build/install の対象からスキップ(`-f` で強制)
+
+## コマンド(v0.9)
+
+| コマンド | 内容 |
+|---|---|
+| `install [-f] [-p] [--asdeps] <pkg>...` | build/install。`-p` は pretend、`--asdeps` は world に追加しない |
+| `upgrade [-p] [pkg...]` | world(または指定 pkg)をレシピの版へ。`version.Compare(installed, recipe)` で判定 |
+| `remove <pkg>...` | 削除 + world から除去 |
+| `info <pkg>...` | インストール済みメタデータと利用可能レシピ |
+| `owner <path>...` | パスの所有パッケージ |
+| `world` | 明示インストール一覧 |
+| `depends/build/list/search` | 従来どおり |
+
+binpkg のキャッシュ名は `<name>-<version>[-rN].pkg.tar.gz`。revision が上がると別ファイルになる。
 
 ## パッケージリポジトリ(zignos-recipes)
 

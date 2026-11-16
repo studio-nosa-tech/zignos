@@ -100,6 +100,22 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M9: zpkg v0.9(DB schema 2・world/upgrade)(2026-11-16 完走)
+
+- [x] **pkgdb schema 2** — `meta.json`(slot/repo/arch/installed/useflags/depends/builddepends)、tmp+rename の原子的書き込み。**v1 レコードはそのまま読める**(次の install で meta 付与)
+- [x] **レシピの任意メタデータ** — `revision` / `slot` / `provides` / `conflicts` / `makedepends`。無いレシピは従来どおり(revision 0, slot "0")
+- [x] **バージョン比較** `internal/version` — pkgver のセグメント比較 + `-rN`(`1.0_rc1 < 1.0 < 1.0_p1`、`1.0 == 1.0.0`)
+- [x] **world** — `$ZPKG_DB/world` に明示インストールを記録。`install` は指定ターゲットのみ追加(依存は追加しない)、`--asdeps` で抑止、`remove` で除去
+- [x] **新コマンド** — `upgrade [-p] [pkg...]` / `info` / `owner` / `world`、`install/build -p`(pretend)
+- [x] binpkg キャッシュ名に `-rN` を追加
+- [x] 実機検証(2026-11-16):
+  - `zpkg info vim`(v1 レコード)→ installed 9.2.1355 / available 9.2.1355 (slot 0, repo main) / depends ncurses
+  - `zpkg owner /usr/bin/vim /usr/sbin/ip /etc/passwd` → vim / iproute2 / initscripts
+  - `zpkg install -f doas` → meta 付きで記録、`zpkg info doas` に slot/repo/installed、`zpkg world` に doas
+  - `zpkg upgrade -p` → up to date、偽レシピ(99.0)で `doas: 6.8.2 -> 99.0 / would install`
+  - イメージ起動で `zpkg info` が動作
+- [ ] 次: USE フラグ + 条件付き依存 + binpkg キーへの USE ハッシュ、hooks/triggers、slots 共存(設計は `docs/design-pkg.md`)
+
 ## M8: 常用ツールの拡充 + seed 方式(LFS 依存の解消)(2026-11-16)
 
 - [x] **main にツールを追加**: `libmnl 1.0.5` / `iproute2 6.19.0`(ip/ss/tc)/ `less 710` / `nano 9.3` / `vim 9.2.1355`(コンソール版、vi リンク付き)/ `curl 8.23.0` / `git 2.56.1`
