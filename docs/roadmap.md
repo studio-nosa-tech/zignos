@@ -37,8 +37,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M17 | meson レシピ化 + upgrade --newuse | 完了(2026-11-17 実走行) | - |
 | M18 | chrony(NTP 同期) | 完了(2026-11-17 実走行) | - |
 | M19 | binpkg リポジトリ対応(mkindex + BINREPO) | 完了(2026-11-17 実走行) | - |
+| M20 | slots 共存(name@slot レコード) | 完了(2026-11-17 実走行) | - |
 
-次の候補: slots 共存 / 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)。
+次の候補: 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -128,6 +129,15 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M20: slots 共存(2026-11-17 完走)
+
+- [x] **DB レコードを `<name>@<slot>` キー化** — slot "0"(既定)は素の名前ディレクトリのまま(既存レコード移行不要)、非 0 スロットは `name@slot` で共存
+- [x] **競合ルール** — 同一 name+slot は upgrade、**別スロット・他パッケージとのファイル重複はエラー**
+- [x] **remove は全スロット削除**(各スロット毎にジャーナル)、`upgrade` はレシピのスロットのみ更新(他スロット温存)
+- [x] **install の rec に Slot を記録** — 記録漏れがあるとスロットが素の名前に潰れる(実走行で発見・修正)
+- [x] ユニットテスト: スロットキー / 共存 / クロックスロット競合 / 全スロット削除。実機 e2e: slot 0(v1.0)と slot 1(v2.0)が共存し、slot 0 を 1.5 に upgrade しても slot 1 は温存、slot 1 が slot 0 のファイルを要求すると競合で拒否
+- [ ] 次: 実機ブート検証、GUI 調査、binpkg リポジトリの署名(配布開始時)
 
 ## M19: binpkg リポジトリ対応(2026-11-17 完走)
 
