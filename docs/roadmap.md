@@ -100,6 +100,17 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M13: base.list 一本化 + ローリングリリース方針(2026-11-17)
+
+- [x] **`zignos-build/base.list`** — ベースシステムの唯一の定義(55 パッケージ、カテゴリコメント付き)。sudo は意図的に除外(main/ のみ)
+- [x] **`zignos-build/build-system.sh <root>`** — base.list をルートへ適用。レシピはルート内 `/sources/zignos-recipes` 優先 → 同梱 `/usr/share/zignos/recipes`。`-p` 対応、実行中システム(`build-system.sh /`)は chroot なしで直接 zpkg
+- [x] **実機検証** — bootstrap ツリー(`/mnt/lfs`)に pretend + apply を実行: **全 55 パッケージが skipping** = ツリーが base.list と完全一致
+- [x] **ローリングリリース方針を明文化** — README と design-bootstrap.md:
+  - レシピツリーの HEAD が常に現在のリリース(固定版なし)
+  - 更新経路: システムは `zpkg upgrade`、ビルドホスト/seed は `build-system.sh`(冪等)
+  - スナップショット = レシピツリーの git タグ、seed tarball はそのバイナリ配布
+- [ ] 次: stage2 の最終システム構築を base.list 経由に寄せる / `linux-headers` レシピ化(kernel headers がまだ stage0 直設置)/ seed の配布先
+
 ## M12: zpkg トランザクション(2026-11-17 完走)
 
 - [x] **ジャーナル付き install/remove** — `$ZPKG_DB/.txn`(journal.json + backup/)。置き換え対象は backup へ移動してから配置
