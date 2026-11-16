@@ -153,9 +153,29 @@ link <target> <path>
 | `world` | 明示インストール一覧 |
 | `use [flag|-flag]...` | グローバル USE の表示・編集(`-flag` で無効化) |
 | `use --package <pkg> [flag|-flag]...` | パッケージ単位 USE の表示・編集(`package.use`) |
+| `recover` | 中断されたトランザクションの修復(install はロールバック、remove は完了) |
 | `depends/build/list/search` | 従来どおり |
 
 binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。revision や実効オプションが変わると別ファイルになる。
+
+## トランザクション(Step 5)
+
+install / remove は**ジャーナル付きトランザクション**として動く:
+
+- 作業中の状態は `$ZPKG_DB/.txn/` に置く:
+  - `journal.json` — 種別(install/remove)・フェーズ・置き換えたパス・新規作成パス・削除予定パス
+  - `backup/` — 置き換え対象ファイルの移動先
+- **Apply の流れ**: 置き換え対象を backup へ移動 → 新ファイルを tmp+rename で配置 →
+  phase=installed → `db.Save`(fsync 付き)→ `.txn` を削除(コミット)
+- **Apply が失敗したらその場でロールバック**(backup から復元、作成ファイル削除)。
+  アップグレード失敗時は**旧レコードを保持**する(`hadrecord` フラグ。復元された旧ファイルと
+  マニフェストが一致するため)
+- **プロセスが死んだ場合**(kill・電源断)は `.txn` が残る。次の zpkg 操作の冒頭、または
+  `zpkg recover` が修復する:
+  - 中断された install → **ロールバック**(元に戻す)
+  - 中断された remove → **完了**(削除の続きを実施。remove は可逆でないため)
+- ジャーナルが読めない(破損)場合は `.txn.corrupt` に退避して続行
+- `db.Save` は version/meta.json/manifest すべて tmp+rename + fsync(ファイルとディレクトリ両方)
 
 ## フック(hooks)
 

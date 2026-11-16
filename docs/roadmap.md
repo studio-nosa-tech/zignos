@@ -100,6 +100,20 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M12: zpkg トランザクション(2026-11-17 完走)
+
+- [x] **ジャーナル付き install/remove** — `$ZPKG_DB/.txn`(journal.json + backup/)。置き換え対象は backup へ移動してから配置
+- [x] **Apply 失敗時のその場ロールバック** — backup から復元・作成ファイル削除。アップグレード失敗時は旧レコードを保持(`hadrecord`)
+- [x] **クラッシュ復旧** — 次の zpkg 操作の冒頭 or `zpkg recover`。中断 install はロールバック、中断 remove は完了。破損ジャーナルは `.txn.corrupt` に退避
+- [x] **fsync** — DB の version/meta.json/manifest を tmp+rename + fsync(ファイル+ディレクトリ)
+- [x] ユニットテスト: commit / rollback / upgrade 失敗で旧レコード保持 / remove クラッシュ完了 / 未遂トランザクション無し
+- [x] 実機検証(2026-11-17):
+  - `zpkg recover` → `no interrupted transaction`
+  - install + post_install フック正常
+  - remove の途中クラッシュを再現(手で marker を消して journal を設置)→ `zpkg recover` が `completed the interrupted removal of hookpkg 1.0`、レコードと `.txn` が消滅、再 `recover` は無し
+  - イメージ起動で `zpkg recover` が動作
+- [ ] 次: slots 共存、並列ビルド --jobs、USE 変更時の自動再ビルド、binpkg リポジトリ index + 署名
+
 ## M11: パッケージ単位 USE + フック(2026-11-17 完走)
 
 - [x] **package.use** — `/etc/zpkg/package.use`(`<pkg> flag -flag ...`)。実効フラグ = グローバル + パッケージトークン。binpkg のオプションハッシュもパッケージごとの実効値から計算
