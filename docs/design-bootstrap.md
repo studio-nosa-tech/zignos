@@ -89,9 +89,9 @@ seed は 3〜5GB あり、`/tmp` が tmpfs だとメモリを食い尽くして�
       採用(adopt)し、`zpkg owner` で追跡可能に。base.list は 73 パッケージに拡充)
 - [ ] seed からの world rebuild 手順(zpkg world は導入済み。`build-system.sh` との
       役割分担を明確化する)
-- [ ] cross bootstrap の完全独立化 — LFS 手順をなぞらない自前の最小ツールチェーン
-      (musl/glibc の選択を含む)。**kernel headers がまだ stage0 の直接インストール**
-      のままなので `linux-headers` レシピ化が必要。それまではメンテナ用経路として温存
+- [x] cross bootstrap の完全独立化 — **/usr 配下は 2026-11-17 に完全 zpkg 管理**(linux-headers
+      レシピ化で kernel headers も採用)。残る LFS 依存は stage0/1 の cross toolchain
+      「構築手順」のみで、これは seed を作るメンテナ専用経路として温存する
 - [ ] `meson` のレシピ化 — openrc はビルド時にキャッシュから meson tarball を直接
       展開している(python モジュールの配布手段として pip が無いことが障壁)。
 - [ ] seed の配布(現状は Private リポジトリ。公開時にどこへ置くか)

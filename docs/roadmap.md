@@ -100,6 +100,14 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M15: linux-headers レシピ化(2026-11-17 完走)
+
+- [x] **`core/linux-headers` レシピ** — linux と同じ tarball から `make headers` + `headers_install`。stage0 が `$LFS/usr` へ直コピーしていた kernel headers を同版数(7.1.8)で採用(adopt)
+- [x] **glibc の depends に `linux-headers` を追加** — `zpkg depends glibc` は linux-headers を先に返す(新規 bootstrap の順序が依存解決で決まる)
+- [x] 実走行検証(2026-11-17): 1086 ファイルを採用、`zpkg owner /usr/include/linux/version.h` → linux-headers、`zpkg list` 74、イメージ再生成 + `BOOT CHECK PASSED`
+- **これで /usr 配下の全ファイルが zpkg 管理。LFS への依存は cross toolchain の「構築手順」(stage0/1 のスクリプト)だけになった**
+- [ ] 残: `meson` レシピ化(pip が無いことが障壁)、man-db/man-pages、slots 共存、binpkg 配布
+
 ## M14: レシピ拡充 + stage2 の base.list 化(2026-11-17 完走)
 
 - [x] **レシピ 18 個追加** — core/: `m4 1.4.21` `texinfo 7.3` `diffutils 3.12` `patch 2.8` `findutils 4.11.0` `gawk 5.4.1`(mpfr+readline) `gettext 1.0` `perl 5.44.0` `mpdecimal 4.0.1` `libffi 3.5.2` `python3 3.14.10` `ninja 1.13.2` `libevent 2.1.12` / main/: `wget 1.25.0` `tmux 3.5a` `htop 3.4.0` `rsync 3.5.2` `which 2.25`
