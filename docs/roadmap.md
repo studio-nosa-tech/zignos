@@ -100,6 +100,14 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
 
+## M7: 特権昇格(doas デフォルト + sudo は main)(2026-11-16 完走)
+
+- [x] **doas 6.8.2(core、デフォルト)** — OpenDoas。`--without-pam`(shadow 認証)+ `--with-timestamp`(persist は `/run/doas` を使用)。4755 root:root、`/etc/doas.conf` は `permit persist :wheel`
+- [x] **sudo 1.9.17p2(main、リポジトリのみ)** — configure 既定の shadow 認証。`--disable-log-client --disable-log-server` で **OpenSSL を使わない**: 1.9.17p2 の `hostcheck.c` は `ASN1_STRING` の内部構造に触れており OpenSSL 4.0 でコンパイルできない。ログ/TLS は使わないので sudo 内蔵 SHA-2 で十分。wheel 用 sudoers を同梱
+- [x] **zpkg の setuid 保持** — `open(2)` は setuid/setgid を無視するため install で明示的に chmod、binpkg は `tar.FileInfoHeader` でモードを保存。これが無いと doas/sudo がただの実行ファイルになる
+- [x] 実走行検証(2026-11-16): doas はコンソールで zuser(wheel)→`doas id`→`uid=0(root)`、sudo は chroot 内で `sudo -S id`→`uid=0(root)`(その後 sudo はイメージから除去)。清浄イメージはコピーを起動して doas 4755・テストユーザー不在を確認
+- [ ] ベースシステムのパッケージ一覧が `stage2.sh` + 手動インストールに分散している → `base.list` に一本化する(再現性の課題)
+
 ## M6: ユーザー管理と SSH 硬化(完了条件 — 2026-11-16 完走)
 
 - [x] **zignos-install が一般ユーザーを作成** — 対話時はユーザー名(既定 `zignos`)とパスワード(2回入力)を尋ねる。`--yes` は `ZIGNOS_USER` / `ZIGNOS_PASSWORD`(既定 `zignos`/`zignos`)。`useradd -m -G wheel -s /bin/bash` + `chpasswd`、wheel グループは initscripts が提供
