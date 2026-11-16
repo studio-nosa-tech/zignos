@@ -36,8 +36,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M16 | man ページ環境(groff/man-db/man-pages) | 完了(2026-11-17 実走行) | - |
 | M17 | meson レシピ化 + upgrade --newuse | 完了(2026-11-17 実走行) | - |
 | M18 | chrony(NTP 同期) | 完了(2026-11-17 実走行) | - |
+| M19 | binpkg リポジトリ対応(mkindex + BINREPO) | 完了(2026-11-17 実走行) | - |
 
-次の候補: slots 共存 / binpkg リポジトリ配布 / 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査。
+次の候補: slots 共存 / 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -127,6 +128,22 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M19: binpkg リポジトリ対応(2026-11-17 完走)
+
+- [x] **`zpkg mkindex [dir]`** — binpkg ディレクトリから `index.json` を生成
+  (schema 1: name/version/revision/usehash/arch/sha256/size/filename/deps)。
+  PackBinpkg が `.meta.json` サイドカーを書くようになったため、**レシピツリーなしで**索引を作れる
+- [x] **リポジトリからのインストール** — `ZPKG_BINREPO`(env)または
+  `/etc/zpkg/binrepo.conf` の `BINREPO=`。ローカル binpkg キャッシュがミスした後に
+  リポジトリを試す。一致条件: name/arch/version+revision/**実効 USE ハッシュ**、
+  tarball は索引の sha256 と照合。違えば黙ってソースビルドにフォールバック
+- [x] **配布は範囲外** — 静的ファイルサーバで十分(ユーザー方針: 開発力の現状では
+  配布はやらず、対応だけしておく。コミュニティができた時点で index.json の署名などへ拡張)
+- [x] ユニットテスト: 索引生成 + リポジトリ復元 + ハッシュ不一致フォールバック +
+  未設定/NO_BINPKG での無効化。実機検証: pack → mkindex → 別ルートで
+  `installed from binpkg`(ソースビルドなし)→ フラグを変えるとソースビルドへフォールバック
+- [ ] 次: slots 共存、実機ブート検証、GUI 調査、chrony の drift 運用観察
 
 ## M18: chrony(2026-11-17 完走)
 

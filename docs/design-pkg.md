@@ -142,7 +142,32 @@ link <target> <path>
 - build スクリプトへ `ZPKG_USE`(空白区切り)・`ZPKG_CFLAGS`・`ZPKG_MAKEOPTS` を渡す。レシピ側はシェルで自由に分岐できる
 - binpkg キャッシュ名: オプションが1つでも設定されていれば `<name>-<version>[-rN]-<8hex>`。ハッシュは `USE` + `CFLAGS` + `MAKEOPTS` の sha256 先頭8桁。空なら従来名
 - インストール時、有効フラグを `meta.json` の `useflags` に記録し、`zpkg info` で表示
-- まだ無いもの: `IUSE` の既定値(`+flag` 記法)、無効フラグの黙殺ではなく警告化、USE 変更時の自動再ビルド
+- まだ無いもの: `IUSE` の既定値(`+flag` 記法)、無効フラグの黙殺ではなく警告化
+  (`upgrade --newuse` による USE 変更時の自動再ビルドは実装済み)
+
+## binpkg リポジトリ(対応済み・配布は範囲外)
+
+リポジトリは「`index.json` + binpkg 一式」を置いたディレクトリ(URL またはローカルパス)。
+ホスティングは範囲外で、静的ファイルサーバがあればよい。
+
+```
+<binpkg-dir>/
+├── index.json                                  # zpkg mkindex が生成
+├── doas-6.8.2.pkg.tar.gz                       # binpkg 本体
+├── doas-6.8.2.manifest                         # ファイル一覧サイドカー
+└── doas-6.8.2.meta.json                        # name/version/revision/usehash/arch/deps
+```
+
+- **生成**: `zpkg mkindex [dir]`(既定はローカルの binpkg キャッシュ)。PackBinpkg が
+  `.meta.json` サイドカーも書くので、レシピツリーなしで索引を作れる
+- **消費**: `ZPKG_BINREPO`(env)または `/etc/zpkg/binrepo.conf` の `BINREPO=` を設定すると、
+  install はローカル binpkg キャッシュがミスした後にリポジトリを試す
+- **一致条件**: name・arch・version+revision・**実効 USE フラグのハッシュ**が全部一致。
+  違えば黙ってソースビルドにフォールバック(誤ったビルドを入れない)。tarball の
+  sha256 は索引と突き合わせて検証
+- `ZPKG_NO_BINPKG=1` はローカル binpkg とリポジトリの両方を無効化する
+- 署名は将来課題(index に signature フィールドを追加する形を想定)。配布と運用は
+  コミュニティが形成された段階で整備する
 
 ## コマンド(v0.9)
 
