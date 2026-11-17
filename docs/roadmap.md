@@ -6,7 +6,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-18)
 
-- **base.list 32 トップレベル = 依存込み 54 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 109 個(core 72 + main 37)
+- **base.list 32 トップレベル = 依存込み 54 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 135 個(core 72 + main 63)
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → serial/VGA ログイン(shadow)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
@@ -50,6 +50,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M27 | zpkg の emerge 風フェーズ表示(Building/Installing) | 完了(2026-11-18 実走行) | - |
 | M28 | 最小ベース(base.list 32/依存込み 54)+ efibootmgr | 完了(2026-11-18 実走行) | - |
 | M29 | grub の bios/uefi USE フラグ + efibootmgr 条件付き依存 | 完了(2026-11-18 実走行) | - |
+| M30 | CLI ツール 26 個追加(ネットワーク/ビルド/圧縮/監視) | 完了(2026-11-18 実走行) | - |
 
 次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -165,6 +166,28 @@ Portage(emerge)風のフェーズ行を入れた。
   (efibootmgr は入らない)/ 両方 1415 ファイル。USE 変更で旧プラットフォームの
   owned ファイルが prune されることも確認。両プラットフォーム構成で BIOS/UEFI
   イメージとも **BOOT CHECK PASSED**(7.1.8)
+
+
+## M30: CLI ツール 26 個追加(2026-11-18 完走)
+
+ベースを最小のまま、実用 CLI を main/ にまとめて追加した(すべて `zpkg install`)。
+
+- [x] **ネットワーク診断** — `iputils 20250605`(ping/arping/tracepath、ping は setuid)、
+  `ethtool 7.2`(libmnl)、`mtr 0.96`(ncurses)、`nmap 7.993`(同梱 pcap/pcre/zlib、
+  zenmap/ndiff/nping は無効)、`whois 5.6.6`(perl / libxcrypt)、`iperf 3.22`
+- [x] **ビルド・開発支援** — `automake 1.20`(perl/autoconf)、`libtool 2.6.2`、
+  `ccache 4.14.3`(xxhash。redis/http バックエンドは無効)、`sqlite 3.54.1`
+  (FTS5/readline)、`fzf 0.75.0`(Go)、`lua 5.4.9`(readline)
+- [x] **圧縮・ファイル操作** — `7zip 26.06`(7zz と 7z symlink)、`lz4 1.11.1`、
+  `brotli 1.2.1`、`pigz 2.8`、`pv 1.12.7`、`nnn 5.3`、`entr 5.9`
+- [x] **監視・セキュリティ** — `btop 1.4.8`、`wireguard-tools 1.0.20260223`(libmnl)、
+  `age 1.3.2`、`restic 0.19.1`(いずれも Go ソースビルド)、`zsh 5.9.2`、
+  `moreutils 0.70`(man ページは xsltproc が必要なため省略)
+- [x] **依存追加** — `xxhash 0.8.3`(ccache が使用)
+- [x] **実走行(2026-11-18)** — chroot に 26 パッケージをインストールし、
+  ping/ethtool/mtr/nmap/whois/iperf3、automake/libtool/ccache/sqlite3/fzf/lua、
+  7zz/lz4/brotli/pigz/pv/nnn/entr、btop/wg/age/restic/zsh/sponge の動作を確認
+- ベースは変更なし(base.list 32 / 依存込み 54)
 
 
 ## M0: リポジトリ骨格(完了条件)
