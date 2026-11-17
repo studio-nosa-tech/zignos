@@ -42,8 +42,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M20 | slots 共存(name@slot レコード) | 完了(2026-11-17 実走行) | - |
 | M21 | CLI ツール 13 個追加(tree/jq/zip/unzip/…) | 完了(2026-11-17 実走行) | - |
 | M22 | WiFi スタック(libnl/wpa_supplicant/iw)+ D-Bus + HW 情報ツール | 完了(2026-11-17 実走行) | - |
+| M23 | 実機インストール準備(install.md・NVMe/PARTUUID・VGA) | 完了(2026-11-17) | - |
 
-次の候補: 実機ブート検証(WiFi は CFG80211/MAC80211 + ドライバ + firmware が別途必要)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
+次の候補: **実機用カーネルプロファイル**(ACPI/SATA/NVMe/USB/VT + WiFi ドライバ)と実機ブート検証 / GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -133,6 +134,24 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M23: 実機インストール準備(2026-11-17)
+
+- [x] **`docs/install.md`** — SystemRescue 13.03 を推奨 Live ISO とし、入手/検証/USB
+  書き込み、方法 A(ZIGNOS USB → `zignos-install`)、方法 B(イメージ直書き + 拡張)、
+  方法 C(レスキュー/chroot)、初回設定・WiFi・トラブルシューティングを記載。
+  カーネル設定の参考として Gentoo ハンドブック(Configuring the Linux kernel)を紹介
+- [x] **`zignos-install` の実機対応** — NVMe/eMMC のパーティション名(`nvme0n1p1`)に対応。
+  grub.cfg を `console=tty0 console=ttyS0` に(timeout 5 秒)
+- [x] **イメージの root=PARTUUID 化** — `make-image.sh` が MBR の disk id から PARTUUID を
+  求めて grub.cfg に書く。イメージを USB/SATA/NVMe のどこへ `dd` しても起動できる
+  (従来は QEMU 専用の `/dev/vda1`)
+- [x] **initscripts r6** — VGA ログイン用 `console-vga`(agetty tty1)を同梱。
+  ただし現カーネルに `CONFIG_VT` が無いため **runlevel には未登録**
+  (VT 追加後に `rc-update add console-vga default`)。securetty に tty1/tty2 を追加、
+  `wpa_supplicant` が `/etc/conf.d/wpa_supplicant` を読むよう修正(`WPA_IFACE`)
+- [ ] **実機用カーネルプロファイル** — ACPI/APIC/SATA/NVMe/USB/VT/有線・無線ドライバ。
+  現行 `qemu-x86_64.config` は virtio + serial のみ(実機ブートの次作業)
 
 ## M22: WiFi スタック + D-Bus + HW 情報ツール(2026-11-17 完走)
 
