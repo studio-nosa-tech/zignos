@@ -6,11 +6,12 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-17)
 
-- **base.list 85 パッケージ**(唯一の定義)/ 12G ブータブルイメージ。レシピツリーは 103 個(core 69 + main 34)
-- 起動: BIOS → GRUB 2.14 → kernel 7.1.8 → OpenRC 0.64.1 → シリアルログイン(shadow)
+- **base.list 88 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 105 個(core 71 + main 34)
+- 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → serial/VGA ログイン(shadow)
+- カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
-- 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)。実機では kernel 側の CFG80211/MAC80211 + firmware が別途必要
-- サービス: mdev / dhcpcd / dbus(boot)、console / sshd / chronyd / wpa_supplicant(default)
+- 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
+- サービス: mdev(hotplug+modprobe)/ dhcpcd / dbus(boot)、console(ttyS0)/ console-vga(tty1)/ sshd / chronyd(default)
 - 運用: doas(wheel)/ man / vim / nano / tmux / python3 / perl / git / curl / wget / rsync
 - zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
@@ -43,6 +44,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M21 | CLI ツール 13 個追加(tree/jq/zip/unzip/…) | 完了(2026-11-17 実走行) | - |
 | M22 | WiFi スタック(libnl/wpa_supplicant/iw)+ D-Bus + HW 情報ツール | 完了(2026-11-17 実走行) | - |
 | M23 | 実機インストール準備(install.md・NVMe/PARTUUID・VGA) | 完了(2026-11-17) | - |
+| M24 | initramfs + UEFI + 汎用カーネル(モジュール/kmod) | 完了(2026-11-17 実走行) | - |
 
 次の候補: **実機用カーネルプロファイル**(ACPI/SATA/NVMe/USB/VT + WiFi ドライバ)と実機ブート検証 / GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -134,6 +136,50 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M24: initramfs + UEFI + 汎用カーネル(2026-11-17)
+
+- [x] **`core/initramfs`** — `zignos-mkinitramfs`(busybox + /init を cpio+gzip)と
+  `/usr/lib/zignos/initramfs/init`。`root=UUID=`/`LABEL=`/`/dev/*` を busybox blkid で
+  解決し、`mount -o ro` → `switch_root`。失敗時は rescue shell。`-m` でモジュール同梱
+- [x] **汎用カーネル** — `x86_64_defconfig` + `core/linux/x86_64-generic.config`：
+  起動系(ACPI/APIC、SATA AHCI、NVMe、USB/XHCI/storage/HID、VT/VGA/simpledrm/fbcon、
+  ext4/vfat、virtio、主要 NIC)は **=y**、GPU/WiFi/追加 NIC/FS は **=m**。
+  `make modules_install` + `kmod depmod`、ビルド時に `/boot/initramfs.img` を生成
+- [x] **`core/kmod 34.3`** — modprobe/depmod/insmod/lsmod(libkmod)。initscripts r8:
+  mdev を hotplug helper に登録、`/etc/mdev.conf` の MODALIAS ルールで自動ロード、
+  `console-vga` を default runlevel に追加
+- [x] **GRUB の BIOS + UEFI ビルド** — `i386-pc` と `x86_64-efi`(601 モジュール)を
+  別ビルドツリーで構築し同梱(grub r1)
+- [x] **イメージ** — root=UUID + initramfs に統一。`UEFI=1` で GPT(100MiB ESP +
+  ext4 root)+ `grub-mkstandalone` の `BOOTX64.EFI` を生成。BIOS 版は従来の MBR + core.img
+- [x] **インストーラ** — 起動ファームウェアを判定し、UEFI なら GPT+ESP
+  (`/EFI/BOOT/BOOTX64.EFI`、NVRAM 登録なし)、BIOS なら MBR。grub.cfg は UUID + initrd
+- [x] **QEMU テスト** — `UEFI=1` で OVMF(edk2)の pflash 起動に対応
+- [x] **実走行検証(2026-11-17)**:
+  - BIOS イメージ: `BOOT CHECK PASSED`、`/proc/cmdline` が `root=UUID=...`(initramfs が解決)、
+    `console`/`console-vga`/`mdev`/`dbus`/`sshd`/`chronyd` started、`mdev -s` が
+    `cfg80211` を自動ロード、`modprobe iwlwifi` / `modinfo i915` が動作
+  - UEFI イメージ(OVMF): `BOOT CHECK PASSED`、`/sys/firmware/efi` あり、
+    `simpledrm` + `fbcon` で VGA コンソール有効、GPT の `/dev/vda2` を UUID でマウント
+  - **UEFI インストーラ e2e**: 12G 空ディスクへ GPT+ESP でインストール →
+    `ZIGNOS-INSTALL-COMPLETE` → そのディスク単体を OVMF で起動 → `TARGET-BOOT-OK 7.1.8`
+  - **BIOS インストーラ e2e**: MBR へインストール → 単体起動 → `TARGET-BOOT-OK 7.1.8`
+- [x] **実走行で踏んだ罠**:
+  - busybox が**動的リンク**で initramfs 内で実行不能(`/init` が ENOENT)→
+    `CONFIG_STATIC=y` で静的ビルドに変更(busybox r1)
+  - `busybox --install -s` のリンク先が**ビルド時の一時パス**になる → 展開ツリー内で
+    `chroot "$TMP" /bin/busybox --install -s /bin` して `/bin/busybox` を指すように
+  - `mke2fs` のサイズ引数は `-b` 未指定だと **1KiB 単位**(1/4 の FS を作って populate 失敗)
+    → `-b 4096` を明示
+  - GPT の**バックアップテーブル末尾 34 セクター**まで ext4 を広げると
+    「bad geometry ... exceeds size of device」→ root パーティションと FS を
+    末尾 34 セクター手前で揃える
+  - make-image の `unmount_vfs` が `$LFS/dev`(ホスト /dev の bind)経由で
+    **ホストの devpts を外し、build VM の sshd を壊した** → unmount を廃止
+    (tar の exclude で十分)
+  - TCG で既知の `IO-APIC + timer doesn't work!` パニックが OVMF 起動でも稀に出る
+    → 再試行で通る(従来どおり)
 
 ## M23: 実機インストール準備(2026-11-17)
 

@@ -57,12 +57,22 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
   | dhcpcd | boot | `provide net` |
   | dbus | boot | `--system --nopidfile`、`after mdev` |
   | console | default | agetty ttyS0 |
+  | console-vga | default | agetty tty1(VT/VGA/simpledrm は汎用カーネルで有効) |
   | sshd | default | `after dhcpcd`、ed25519 鍵は初回生成 |
   | chronyd | default | `after dhcpcd`、rtcsync + makestep |
   | wpa_supplicant | (手動) | `WPA_IFACE`(既定 wlan0)。WiFi 機では `rc-update add wpa_supplicant default` で有効化 |
-- `rc-status` で **mdev が "crashed" と表示されるのは仕様**(`mdev -s` はデバイス走査後に終了する短命コマンドで、常駐デーモンではない)。ホットプラグはカーネルの `/proc/sys/kernel/hotplug` 経由で動く
+- **mdev は起動時のデバイス走査と MODALIAS ロード**を担当する。devtmpfs がノードを作り、
+  `/etc/mdev.conf` の `$MODALIAS=.* ... @/usr/sbin/modprobe -q "$MODALIAS"` を
+  `mdev -s` が起動時に適用してモジュールをロードする。サービスは短命な `mdev -s` を
+  独自 `start()` で実行するため `rc-status` に "crashed" と出ない。
+  **モダンカーネルは uevent helper(`/proc/sys/kernel/hotplug`)を廃止**しており、
+  起動後に挿した機器の自動ロードはしない(必要なら udev 導入か手動 `modprobe`)
 - **wpa_supplicant 2.12** は nl80211 + libnl + システム OpenSSL でビルドし、D-Bus 制御 IF も有効。`/etc/wpa_supplicant/wpa_supplicant.conf` はモード 600、`ctrl_interface=/run/wpa_supplicant`(group wheel)なので `wpa_cli` で設定できる(`update_config=1` で `save_config` が永続化)。**default runlevel には入れない**(wlan の無い機体で毎回 failed になるため)。WiFi 機では `rc-update add wpa_supplicant default` を実行する
-- **カーネル側の WiFi は未整備**: イメージの断片には CFG80211/MAC80211 とドライバを入れていない(実機検証時に追加する)。**firmware は `main/linux-firmware` 20261019** を実機で `zpkg install linux-firmware` して導入する(1.0 GiB の tarball / 導入 2.0 GiB のため base イメージには同梱しない)。QEMU のゲストには wlan が無いため、サービスを有効化しても「IF 不在」で待機する想定
+- **WiFi ドライバは汎用カーネルのモジュール**として同梱(iwlwifi/ath9k/ath10k/ath11k/
+  rtw88/rtw89/mt76/brcmfmac)。firmware は `main/linux-firmware` 20261019 を
+  実機で `zpkg install linux-firmware` して導入する(1.0 GiB の tarball / 導入 2.0 GiB
+  のため base イメージには同梱しない)。mdev + kmod が MODALIAS で自動ロードし、
+  手動なら `modprobe iwlwifi` など
 - **rfkill は util-linux が提供する** `/usr/sbin/rfkill` を使う(独立レシピはファイル競合になるため持たない)
 - ハードウェア確認用に `lshw` / `dmidecode` / `smartctl` を main/ に用意(ベースには入れない)
 
@@ -77,12 +87,32 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 ## カーネル方針
 
 - vanilla kernel(kernel.org)。LFS の本のバージョンに合わせる(現在 7.1.8)
-- 最小設定から開始(recipes/core/linux/qemu-x86_64.config の断片を allnoconfig にマージ)
-- **initramfs は使わない**。root はカーネルが直接マウントする
-- root デバイス指定は **PARTUUID**(`root=UUID=` はこの最小カーネルでは解決できない)。インストーラも PARTUUID を書き込む
-- 断片で忘れやすいシンボル(実走行で判明): `BLOCK`/`BLK_DEV`(virtio_blk の親メニュー)、`BINFMT_SCRIPT`(スクリプト init)、`BINFMT_MISC`(binfmt サービス)、`RTC_CLASS` + **`RTC_INTF_DEV`**(/dev/rtc0)、`SERIAL_8250_CONSOLE`、`DEVTMPFS_MOUNT`
-- **`SECCOMP` + `SECCOMP_FILTER` は必須**(OpenSSH 10.6 の privsep サンドボックスが `prctl(PR_SET_SECCOMP)` を使う)。無いと sshd は起動表示のまま接続直後に落ち、クライアントには `Connection closed` としか見えない
-- `KCONFIG_ALLCONFIG` は行順評価なので、依存先(例: `PROC_FS`)より後ろにシンボルを置く。レシピの `build` はマージ後の `.config` を grep して必須シンボルの消失を検出する
+- **x86_64_defconfig をベース**に `core/linux/x86_64-generic.config` を
+  `merge_config.sh` でマージする(「基本はどの端末でも起動、細部は個人で弄る」方針)
+- **起動に必要なドライバは組み込み(=y)**: ACPI/APIC、SATA AHCI、NVMe、USB
+  (XHCI/EHCI/OHCI/UHCI + storage + HID + AT キーボード)、VT/VGA/simpledrm/fbcon、
+  ext4/vfat、virtio、主要有線 NIC。initramfs は busybox だけで動く
+- **追加ハードウェアはモジュール(=m)**: GPU(i915/amdgpu/nouveau/radeon)、WiFi
+  (iwlwifi/ath/rtw/mt76/brcmfmac)、追加 NIC、XFS/Btrfs/NTFS3 など。
+  mdev が `/etc/mdev.conf` の `$MODALIAS` ルールで kmod の `modprobe` を呼ぶ
+- **initramfs は busybox ベース**(`core/initramfs` の `zignos-mkinitramfs` +
+  `/usr/lib/zignos/initramfs/init`)。linux レシピがビルド時に
+  `/boot/initramfs.img` を生成する(カーネル更新時に必ず再生成)
+- **root デバイス指定は `root=UUID=`**。initramfs の `/init` が busybox `blkid` で
+  UUID/LABEL を解決し、`mount -o ro` → `switch_root /root /sbin/init` する。
+  fstab も UUID。PARTUUID は initramfs では扱わない(busybox blkid の制約)
+- **ブートローダ**: BIOS は MBR + `grub-mkimage` の core.img、UEFI は GPT + ESP に
+  `grub-mkstandalone` の `BOOTX64.EFI`(設定埋め込み、フォールバックパス)。
+  Secure Boot は無効前提(UEFI の NVRAM 登録はしない)
+- 断片で忘れやすいシンボル(実走行で判明): `BLOCK`/`BLK_DEV`(virtio_blk の親メニュー)、
+  `BINFMT_SCRIPT`(スクリプト init)、`BINFMT_MISC`(binfmt サービス)、
+  `RTC_CLASS` + **`RTC_INTF_DEV`**(/dev/rtc0)、`SERIAL_8250_CONSOLE`、`DEVTMPFS_MOUNT`、
+  UEFI 画面用の `SYSFB_SIMPLEFB` + `DRM_SIMPLEDRM` + `FRAMEBUFFER_CONSOLE`
+- **`SECCOMP` + `SECCOMP_FILTER` は必須**(OpenSSH 10.6 の privsep サンドボックスが
+  `prctl(PR_SET_SECCOMP)` を使う)。無いと sshd は起動表示のまま接続直後に落ち、
+  クライアントには `Connection closed` としか見えない
+- `merge_config.sh` は親メニューが無効なシンボルを黙って落とすため、レシピの
+  `build` はマージ後の `.config` を grep して必須シンボルの消失を検出する
 
 ## リリース・チャネル(スケッチ)
 

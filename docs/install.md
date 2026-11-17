@@ -5,11 +5,15 @@
 [design-bootstrap.md](design-bootstrap.md) と `zignos-build/qemu-test.sh` を参照してください。
 
 > **現状の対応範囲(2026-11-17)**
-> ZIGNOS のカーネルは QEMU 向けの最小構成(virtio + serial)です。実機で起動するには
-> **ハードウェア向けカーネルプロファイル**(ACPI/SATA/NVMe/USB/VT など)の追加が
-> 必要で、これは次の作業です(「[実機ブートに必要なカーネル設定](#実機ブートに必要なカーネル設定)」)。
-> 本文の手順はそのプロファイルができた時点でそのまま使えます。現時点で確実に動くのは
-> QEMU(virtio)です。
+> - **BIOS/MBR と UEFI/GPT の両方**に対応しました(イメージは `UEFI=1` で UEFI 版を生成)
+> - カーネルは **x86_64_defconfig ベースの汎用設定**(ACPI/SATA/NVMe/USB/VT/VGA/
+>   UEFI GOP framebuffer + 主要 NIC)で、多くの PC で起動できます。GPU/WiFi/追加 NIC は
+>   モジュールとして同梱され、mdev(kmod)が自動ロードします
+> - **initramfs** が root を `root=UUID=` で解決して `switch_root` します
+> - 未対応: Secure Boot(無効化が必要)、LUKS/TPM、EFI NVRAM への登録
+>   (UEFI は `/EFI/BOOT/BOOTX64.EFI` のフォールバックパスを使う)
+> - 実機での動作検証はこれからです。問題があれば `dmesg` とカーネル設定
+>   (`core/linux/x86_64-generic.config`)を確認してください
 
 ## 推奨 Live ISO: SystemRescue
 
@@ -68,9 +72,8 @@ Windows:
 ### SystemRescue の起動
 
 1. USB を挿して電源投入 → ブートメニュー(F12/F11/Esc など)で USB を選択
-2. **BIOS/レガシー(CSM)モードで起動**する。ZIGNOS の GRUB は現在
-   `i386-pc`(BIOS)のみなので、UEFI モードでインストールすると起動できない
-   (「[既知の制約](#既知の制約と今後の予定)」参照)
+2. 作業する ZIGNOS イメージに合わせたモードで起動する
+   (BIOS 版なら CSM/レガシー、UEFI 版なら UEFI。SystemRescue は両対応)
 3. ファームウェア設定で **Secure Boot を無効**にする(ZIGNOS の GRUB/カーネルは未署名)
 4. SystemRescue が起動したら、必要に応じて `nmtui` でネットワークを設定
    (有線なら自動で DHCP。WiFi は `nmtui` または `iwctl`)
@@ -79,7 +82,7 @@ Windows:
 
 | もの | 目安 | 備考 |
 |---|---|---|
-| ターゲットディスク | 12 GiB 以上 | 1 パーティションで全面を使用。MBR のため 2 TiB まで |
+| ターゲットディスク | BIOS: 12 GiB / UEFI: 12 GiB+ | BIOS は MBR(2 TiB まで)、UEFI は GPT + 100MiB ESP |
 | SystemRescue USB | 2 GiB 以上 | 上記 |
 | ZIGNOS イメージ | 12 GiB(スパース) | `zignos-build/make-image.sh` で生成。公開配布は未実施 |
 | ZIGNOS 起動用 USB(方法 B) | 12 GiB 以上 | イメージを `dd` したもの |
@@ -88,33 +91,44 @@ Windows:
 ### ZIGNOS イメージの用意
 
 現時点では公開イメージはありません。ビルドホスト(または build VM)で生成します。
+**ファームウェアに合ったイメージを選んでください**(両対応のハイブリッドでは
+ありません)。
 
 ```sh
 # zignos-build リポジトリ内で
-sudo LFS=/mnt/lfs OUT=/var/tmp/zignos-rootfs.img ./make-image.sh
-sha256sum /var/tmp/zignos-rootfs.img | tee zignos-rootfs.img.sha256
+
+# BIOS/レガシー(MBR、1 パーティション)
+sudo LFS=/mnt/lfs OUT=/var/tmp/zignos-bios.img ./make-image.sh
+
+# UEFI(GPT、100MiB ESP + ext4 root)
+sudo LFS=/mnt/lfs OUT=/var/tmp/zignos-uefi.img UEFI=1 ./make-image.sh
+
+sha256sum /var/tmp/zignos-*.img | tee zignos-images.sha256
 ```
 
+UEFI 版の生成にはホストに `mkfs.vfat`(dosfstools)と `losetup` が必要です。
 生成したイメージを USB メモリや SSH で実機へ運びます(12 GiB あるので、
 `gzip`/`xz` で圧縮すると転送が楽です)。
 
 ```sh
 # 例: 圧縮して転送
-gzip -c zignos-rootfs.img | ssh user@target 'cat > zignos-rootfs.img.gz'
+gzip -c zignos-uefi.img | ssh user@target 'cat > zignos-uefi.img.gz'
 ```
 
 ## インストール方法 A: ZIGNOS の USB から内部ディスクへ(推奨)
 
 `zignos-install` が**実行中の ZIGNOS を丸ごとコピー**し、GRUB とユーザーを作ります。
-パーティションは 1 つ(MBR、ext4)で、ディスク全面を使います。
+起動したファームウェアを自動判定し、BIOS なら MBR(ext4 1 パーティション)、
+UEFI なら GPT(100MiB ESP + ext4 root)でディスク全面を使います。
 
 ### 1. ZIGNOS イメージを USB へ書き込む
 
-SystemRescue 上で:
+SystemRescue 上で、ファームウェアに合ったイメージを書き込みます
+(UEFI 機なら `zignos-uefi.img`)。
 
 ```sh
 lsblk                                  # USB のデバイス名を確認(例: /dev/sdX)
-sudo dd if=zignos-rootfs.img of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=zignos-uefi.img of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
 
@@ -123,14 +137,16 @@ sync
 
 ### 2. ZIGNOS を USB から起動
 
-BIOS/CSM モードで USB を起動します。現状のカーネルは VGA コンソール
-(`CONFIG_VT`)を持たないため、**シリアルコンソール**が必要です
-(ハードウェアプロファイル追加後は VGA でもログインできます)。
+BIOS なら CSM/レガシーモード、UEFI なら UEFI モード(CSM 無効)で USB を起動します。
+Secure Boot は無効にしてください(GRUB/カーネルは未署名)。
 
 ```text
 zignos login: root
 Password: zignos        # bootstrap 時の初期パスワード。必ず変更する
 ```
+
+**ログインは VGA(tty1)とシリアル(ttyS0)の両方**で可能です。画面が出ない場合は
+シリアルケーブルを使ってください。
 
 ### 3. 内部ディスクへインストール
 
@@ -143,6 +159,14 @@ zignos-install /dev/nvme0n1
 - `/root/.ssh/authorized_keys` があれば新ユーザーへ引き継ぎます
 - 確認のため `YES` の入力を求められます。**対象ディスクの全データが消えます**
 - NVMe/eMMC(`/dev/nvme0n1` など)のパーティション名 `p1` にも対応しています
+- UEFI で起動した場合は自動的に GPT + ESP になり、`/EFI/BOOT/BOOTX64.EFI`
+  (ファームウェアのフォールバックパス)が書かれます。NVRAM エントリは作りません
+- 画面に `installing GRUB (UEFI)` / `installing GRUB (BIOS)` と表示されます
+
+> UEFI の ESP は**インストール時に `/boot/efi` へマウントされるだけ**で、fstab には
+> 登録していません(起動後の通常運用では未マウント)。ESP を常時マウントしたい場合は
+> `blkid /dev/nvme0n1p1` で UUID を調べ、`/etc/fstab` に
+> `UUID=... /boot/efi vfat defaults 0 0` を追加してください。
 
 非対話で実行する場合:
 
@@ -157,27 +181,31 @@ ZIGNOS_USER=suiren ZIGNOS_PASSWORD='...' zignos-install --yes /dev/nvme0n1
 
 ```sh
 uname -r                              # 7.1.8
-rc-status                             # dbus/sshd/chronyd/console が started
+rc-status                             # dbus/sshd/chronyd/console-vga が started
 ip addr                               # dhcpcd が eth0 に DHCP
+lsmod                                 # モジュールがロードされている
 ssh <user>@<host>                     # root の SSH ログインは無効
 ```
 
 ## インストール方法 B: イメージを直接ディスクへ書き込む
 
 ZIGNOS を USB から起動せず、SystemRescue から直接ターゲットディスクへ `dd` します。
-ユーザー作成は手動になります。**カーネルが実機のストレージを認識できる場合のみ**
-使えます(現状の QEMU 向けカーネルでは不可)。
+ユーザー作成は手動になります。BIOS イメージは MBR、UEFI イメージは GPT+ESP の
+レイアウトで、**それぞれ対応するファームウェアでしか起動できません**。
 
 ```sh
 # 1) ターゲットへ書き込み(全データ消去)
-sudo dd if=zignos-rootfs.img of=/dev/nvme0n1 bs=4M status=progress conv=fsync
+#    UEFI 機は zignos-uefi.img、BIOS 機は zignos-bios.img
+sudo dd if=zignos-uefi.img of=/dev/nvme0n1 bs=4M status=progress conv=fsync
 sync
 
-# 2) パーティションをディスク全面まで拡張(12G イメージを 500G ディスクへ、など)
-sudo parted /dev/nvme0n1 resizepart 1 100%
+# 2) ルートパーティションをディスク全面まで拡張(12G イメージを 500G ディスクへ)
+#    BIOS イメージ: root = パーティション 1
+#    UEFI イメージ: ESP = 1、root = 2
+sudo parted /dev/nvme0n1 resizepart 2 100%     # BIOS なら 1
 sudo partprobe /dev/nvme0n1
-sudo e2fsck -f /dev/nvme0n1p1
-sudo resize2fs /dev/nvme0n1p1
+sudo e2fsck -f /dev/nvme0n1p2                  # BIOS なら nvme0n1p1
+sudo resize2fs /dev/nvme0n1p2                  # BIOS なら nvme0n1p1
 
 # 3) 起動して root でログインし、ユーザーを作成
 #    (root の初期パスワードは zignos)
@@ -187,7 +215,10 @@ install -d -m700 -o suiren -g suiren /home/suiren/.ssh
 # 必要なら authorized_keys を配置(600)
 ```
 
-> MBR のため 2 TiB を超えるディスクでは末尾が使えません。GPT/UEFI 対応は今後。
+> UEFI イメージの ESP は 100MiB 固定です。カーネル/initramfs は root 側の
+> `/boot` にあり、ESP には `BOOTX64.EFI` だけが入ります。
+> BIOS イメージは MBR のため 2 TiB を超えるディスクでは末尾が使えません
+> (UEFI/GPT イメージは 2TiB 超でも可)。
 
 ## インストール方法 C: レスキューと保守
 
@@ -234,6 +265,8 @@ blkid /dev/nvme0n1p1
 
 ```sh
 zpkg install linux-firmware          # 約 1.0 GiB DL / 2.0 GiB 導入
+modprobe iwlwifi                     # チップに合わせて ath10k / rtw89 / mt7921e など
+dmesg | tail                         # firmware ロードと wlan の生成を確認
 rc-update add wpa_supplicant default # 初回のみ
 rc-service wpa_supplicant start
 
@@ -249,9 +282,14 @@ wpa_cli
 #   /etc/conf.d/wpa_supplicant に WPA_IFACE=wlp2s0 などを書く
 ```
 
-- カーネル側に WiFi ドライバ(`CFG80211`/`MAC80211` + チップ別ドライバ)が
-  必要です。`iw dev` でインターフェースが見えない場合は
-  `dmesg | grep -i firmware` と `lspci -k` を確認してください
+- WiFi ドライバは**モジュール**として同梱されています(`iwlwifi`/`ath10k`/`ath11k`/
+  `rtw88`/`rtw89`/`mt76`/`brcmfmac` など)。**起動時に存在するデバイス**は
+  mdev(`mdev -s`)+ kmod が `MODALIAS` で自動ロードします。起動後に挿した USB 機器は
+  自動ロードされないため、`lspci -k` / `lsusb` でチップを調べて `modprobe <driver>` を
+  実行してください(モダンカーネルは `/proc/sys/kernel/hotplug` を廃止しており、
+  hotplug の自動処理には udev が必要です)
+- `iw dev` でインターフェースが見えない場合は `dmesg | grep -i firmware` と
+  `lspci -k` を確認してください
 
 ### 時刻・キーボード
 
@@ -273,52 +311,58 @@ zpkg recover             # 中断したトランザクションの復旧
 
 レシピは `/usr/share/zignos/recipes/{core,main}` に同梱されています。
 
-## 実機ブートに必要なカーネル設定
+## カーネル設定とカスタマイズ
 
 > **Kernel Config には以下のガイドが役に立つでしょう。**
 >
 > - [Gentoo AMD64 ハンドブック — Configuring the Linux kernel](https://wiki.gentoo.org/wiki/Handbook:AMD64/Installation/Kernel)
 > - [Gentoo Kernel Configuration Guide](https://wiki.gentoo.org/wiki/Kernel/Gentoo_Kernel_Configuration_Guide)(個別オプションの意味を調べるとき)
 
-現在の `core/linux/qemu-x86_64.config` は QEMU の virtio と serial に特化しており、
-実機では以下が不足します。実機用のプロファイル(`x86_64-hardware.config` など)を
-追加する際のチェックリストです。
+ZIGNOS のカーネルは **`x86_64_defconfig`(カーネル同梱の汎用設定)をベース**に、
+`zignos-recipes/core/linux/x86_64-generic.config` をマージして作ります
+(`scripts/kconfig/merge_config.sh` + `make olddefconfig`)。
 
-| 分類 | 必要な設定(例) |
-|---|---|
-| プラットフォーム | `CONFIG_ACPI`、`CONFIG_X86_LOCAL_APIC`、`CONFIG_X86_IO_APIC`、`CONFIG_PCI_MSI`、`CONFIG_HPET_TIMER` |
-| SATA | `CONFIG_ATA`、`CONFIG_SATA_AHCI`、`CONFIG_ATA_PIIX` |
-| NVMe | `CONFIG_BLK_DEV_NVME` |
-| USB | `CONFIG_USB`、`CONFIG_USB_XHCI_HCD`、`CONFIG_USB_EHCI_HCD`、`CONFIG_USB_STORAGE`、`CONFIG_USB_HID` |
-| 入力 | `CONFIG_INPUT`、`CONFIG_INPUT_KEYBOARD`、`CONFIG_KEYBOARD_ATKBD`、`CONFIG_HID`、`CONFIG_HID_GENERIC` |
-| コンソール | `CONFIG_VT`、`CONFIG_VT_CONSOLE`、`CONFIG_VGA_CONSOLE`、`CONFIG_DUMMY_CONSOLE`(最近の GPU は `FRAMEBUFFER_CONSOLE` + DRM ドライバ) |
-| 有線 NIC | `CONFIG_E1000E`、`CONFIG_IGB`、`CONFIG_R8169` など |
-| WiFi | `CONFIG_CFG80211`、`CONFIG_MAC80211`、`CONFIG_IWLWIFI`、`CONFIG_ATH10K`/`ATH11K`、`CONFIG_RTW88`/`RTW89` など |
-| その他 | CPU 種別(`CONFIG_MCORE2` など)、`CONFIG_EFI` は UEFI 対応時に |
+- **起動に必要なものは組み込み(=y)**: ACPI/APIC、SATA AHCI、NVMe、USB
+  (XHCI/EHCI/OHCI/UHCI + storage + HID + AT キーボード)、VT/VGA/simpledrm/fbcon、
+  ext4/vfat、virtio、e1000e/r8169/igb など。initramfs は busybox だけで動きます
+- **追加ハードウェアはモジュール(=m)**: Intel/AMD/NVIDIA GPU、WiFi
+  (iwlwifi/ath/rtw/mt76/brcmfmac)、追加 NIC、XFS/Btrfs/NTFS3 など。
+  mdev が `/etc/mdev.conf` 経由で kmod の `modprobe` を呼び、デバイスの
+  `MODALIAS` に合うドライバを自動ロードします
+- **UEFI の画面**: ファームウェアの GOP framebuffer を使う `simpledrm` + `fbcon` が
+  入っているため、GPU ドライバが動く前でも VGA/HDMI にログインプロンプトが出ます
+- **ログイン**: `console`(ttyS0)と `console-vga`(tty1)の両方が default runlevel で動きます
 
-現在は `CONFIG_MODULES is not set`(すべて組み込み)です。実機プロファイルでは
-モジュールを有効にし、`/lib/modules/$(uname -r)` をカーネルパッケージに含める方式を
-検討してください。
+### 自分用に調整する
 
-VT を有効にしたら、VGA ログイン用のサービスを有効化します。
+方針は「基本はどの端末でも起動、細部は個人で弄る」です。設定を変えたいときは
+`x86_64-generic.config` を編集してカーネルを再ビルドします。
 
 ```sh
-rc-update add console-vga default
-rc-service console-vga start
+# 例: NVIDIA GPU を組み込みにする / 使わないドライバを外す
+vi /usr/share/zignos/recipes/core/linux/x86_64-generic.config
+zpkg install -f linux          # カーネル + モジュール + initramfs を再生成
 ```
+
+- 実行中のカーネル設定は `/boot/config-$(uname -r)` で確認できます
+- モジュールは `/lib/modules/$(uname -r)`、`lsmod` / `modprobe <driver>` で操作
+- WiFi を使うときは `main/linux-firmware` を導入してから
+  `modprobe iwlwifi`(または該当ドライバ)を実行します
 
 ## トラブルシューティング
 
 | 症状 | 確認・対処 |
 |---|---|
-| USB から起動しない | BIOS/CSM モードか。Secure Boot を無効に。USB を `dd` で書いたか(Rufus の ISO モード含む) |
-| GRUB は出るがカーネルで止まる | `root=PARTUUID` がディスクと一致しているか。`blkid` で確認し grub.cfg を修正 |
-| `VFS: Unable to mount root fs` | ストレージドライバ不足(SATA/NVMe/USB)、または PARTUUID 不一致 |
-| 画面にログインプロンプトが出ない | 現状は serial のみ(`console=ttyS0`)。実機プロファイルで `CONFIG_VT` を有効化し `console-vga` を起動 |
-| `iw dev` に wlan が出ない | カーネルに WiFi ドライバがない。`lspci -k` でチップを確認 |
+| USB から起動しない | ファームウェアに合ったイメージか(BIOS 版/MBR、UEFI 版/GPT)。Secure Boot を無効に。USB を `dd` で書いたか |
+| GRUB は出るがカーネルで止まる | `root=UUID` が実際の root と一致しているか。`blkid` で UUID を確認し grub.cfg を修正 |
+| initramfs が rescue shell に落ちる | 表示された `Available filesystems` に root が見えるか。UUID 不一致 or ストレージドライバ不足 |
+| `VFS: Unable to mount root fs` | initramfs が読まれていない(grub.cfg の `initrd` 行、`/boot/initramfs.img` の存在) |
+| 画面にログインプロンプトが出ない | VGA は tty1(`console-vga`)、シリアルは ttyS0。`rc-status` で両サービスの状態を確認 |
+| `iw dev` に wlan が出ない | `lspci -k` でチップを確認し `modprobe <driver>`。`dmesg` に `MODALIAS` の失敗が出ていないか |
 | WiFi が association で失敗する | `linux-firmware` 未導入。`dmesg` の `firmware: failed to load` を確認 |
-| 起動時に fsck が走らない | 仕様(initramfs なし・fstab pass 0)。必要ならレスキュー環境で `e2fsck -f` |
+| 起動時に fsck が走らない | 仕様(root は initramfs が ro マウント、fstab pass 0)。必要ならレスキュー環境で `e2fsck -f` |
 | ディスクが `/dev/nvme0n1` と表示される | 正常。`zignos-install` は `p1` 形式に対応。手動操作時は `nvme0n1p1` |
+| UEFI で OS が見つからない | UEFI モードで起動したか。ESP の `/EFI/BOOT/BOOTX64.EFI` を確認。BIOS 設定で CSM を切る |
 | root で SSH できない | 仕様(`PermitRootLogin=no`)。`zignos-install` が作ったユーザーでログイン |
 
 ログの確認:
@@ -333,11 +377,15 @@ rc-status --all
 
 ## 既知の制約と今後の予定
 
-- **BIOS/MBR のみ**: GRUB は `i386-pc`、パーティションは MBR 1 つ。UEFI/GPT は未対応
-- **VGA コンソール未対応**: カーネルに `CONFIG_VT` がなく、現状はシリアルのみ。
-  `console-vga` サービスは同梱済み(有効化は VT 追加後)
-- **実機カーネルプロファイル未整備**: 上記の ACPI/SATA/NVMe/USB/VT など
-- **暗号化なし**: LUKS、署名付きブート、TPM は未対応
-- **インストーラのパーティション構成は 1 つ**: スワップや `/home` 分離は未対応
+- **イメージはファームウェア別**: BIOS 版(MBR)と UEFI 版(GPT+ESP)を別々に生成。
+  1 つのイメージで両対応(ハイブリッド)ではない
+- **Secure Boot は無効化が必要**: GRUB/カーネルは未署名
+- **UEFI の NVRAM 登録なし**: `/EFI/BOOT/BOOTX64.EFI` のフォールバックパスを使う。
+  一部のファームウェアでは手動でブートエントリ追加が必要な場合がある
+- **暗号化なし**: LUKS、署名付きモジュール、TPM は未対応
+- **インストーラの構成は単純**: スワップや `/home` 分離は未対応(UEFI は ESP + root の 2 つ)
+- **WiFi は firmware 導入後**: `main/linux-firmware`(約 2.0 GiB)を入れて
+  `modprobe` する。自動ロードは mdev + kmod が行う
 - **公開イメージなし**: 現状は自分でビルドする開発者向け。配布時は署名付きイメージを想定
 - **tzdata なし**: タイムゾーンは UTC 固定
+- **モジュール署名なし**: `CONFIG_MODULE_SIG` は無効(改ざん検知は未対応)
