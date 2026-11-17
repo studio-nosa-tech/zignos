@@ -112,7 +112,10 @@ chroot /mnt/zignos /bin/bash -l
 passwd
 
 # カーネル + モジュール + initramfs(/boot に生成される)
-# 続けて GRUB(BIOS + UEFI 両ターゲット)
+# 続けて GRUB(USE フラグでファームウェアを選ぶ。指定なしは両方)
+zpkg use --package grub bios     # BIOS のみ(i386-pc)
+# または uefi のみ(x86_64-efi + efibootmgr が依存で入る)
+zpkg use --package grub uefi
 zpkg install linux grub
 
 # ルートファイルシステムの UUID を確認して fstab を書く

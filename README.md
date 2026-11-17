@@ -75,4 +75,5 @@ zpkg recover           # 中断されたトランザクションの修復
   - **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
   - **M27**(2026-11-18): zpkg の出力を emerge 風に。インストール前に対象パッケージと USE フラグの一覧 + Total 件数を表示。`>>> Building` / `>>> Installing (i of n)` / `>>> Installed` / `>>> Skipping` / `>>> Removing`。端末では緑、ログではプレーン — 完走
   - **M28**(2026-11-18): ベースを最小化(base.list 32 / 依存込み 54、stage3 47)し、サービスは opt-in に。`main/` に efibootmgr 18 + efivar 39 を追加し、UEFI インストーラは efibootmgr があれば NVRAM エントリを登録 — 完走
+  - **M29**(2026-11-18): grub に `bios` / `uefi` USE フラグ。選んだプラットフォームだけをビルドし、`uefi` は efibootmgr を条件付き依存で自動導入(未指定は両方)— 完走
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

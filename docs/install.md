@@ -324,6 +324,9 @@ efibootmgr -o 0003,0001,0002
 
 - `zignos-install` は、実行中のイメージに `efibootmgr` があれば**自動でエントリを追加**します
   (無い場合はリムーバブルパスで起動)
+- GRUB を自分で入れる場合、`zpkg use --package grub uefi` にしておくと
+  `zpkg install grub` の依存として efibootmgr も入ります(指定なしは BIOS/UEFI 両方、
+  `bios` のみなら efibootmgr は入りません)
 - Secure Boot は無効にしてください(GRUB/カーネルは未署名)
 
 ### 時刻・キーボード

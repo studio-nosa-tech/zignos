@@ -111,7 +111,10 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
   fstab も UUID。PARTUUID は initramfs では扱わない(busybox blkid の制約)
 - **ブートローダ**: BIOS は MBR + `grub-mkimage` の core.img、UEFI は GPT + ESP に
   `grub-mkstandalone` の `BOOTX64.EFI`(設定埋め込み、フォールバックパス)。
-  Secure Boot は無効前提(UEFI の NVRAM 登録はしない)
+  grub の USE フラグ `bios` / `uefi` がビルド対象を選び、未指定なら両方
+  (イメージ生成用)。`uefi` は条件付き依存(`uefi?efibootmgr`)で efibootmgr を
+  引き込み、`zignos-install` が NVRAM エントリを登録する(無くてもフォールバック
+  パスで起動する)。Secure Boot は無効前提
 - 断片で忘れやすいシンボル(実走行で判明): `BLOCK`/`BLK_DEV`(virtio_blk の親メニュー)、
   `BINFMT_SCRIPT`(スクリプト init)、`BINFMT_MISC`(binfmt サービス)、
   `RTC_CLASS` + **`RTC_INTF_DEV`**(/dev/rtc0)、`SERIAL_8250_CONSOLE`、`DEVTMPFS_MOUNT`、

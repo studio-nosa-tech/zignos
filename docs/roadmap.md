@@ -49,6 +49,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M26 | fastfetch ブランディング + CMake + zpkg ジャーナル高速化 | 完了(2026-11-18 実走行) | - |
 | M27 | zpkg の emerge 風フェーズ表示(Building/Installing) | 完了(2026-11-18 実走行) | - |
 | M28 | 最小ベース(base.list 32/依存込み 54)+ efibootmgr | 完了(2026-11-18 実走行) | - |
+| M29 | grub の bios/uefi USE フラグ + efibootmgr 条件付き依存 | 完了(2026-11-18 実走行) | - |
 
 次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -146,6 +147,24 @@ Portage(emerge)風のフェーズ行を入れた。
   案内は sshd の有無で出し分け
 - [x] **検証(2026-11-18)** — ツリーを 54 パッケージへ剪定 → BIOS/UEFI イメージとも
   **BOOT CHECK PASSED**(`ZIGNOS-BOOT-OK 7.1.8`)、stage3 は **47 パッケージ**で生成成功
+
+
+## M29: grub の bios/uefi USE フラグ(2026-11-18 完走)
+
+- [x] **core/grub r2** — `iuse` に `bios`(i386-pc)と `uefi`(x86_64-efi)を宣言。
+  有効なフラグのプラットフォームだけを configure/make する。**未指定なら両方**を
+  ビルド(イメージ生成の従来動作と互換)。不要になったプラットフォームのモジュールは
+  アップグレード時の prune で消える
+- [x] **条件付き依存 `uefi?efibootmgr`** — `zpkg use --package grub uefi` にすると
+  `zpkg install grub` が main/efibootmgr(+efivar)を依存として自動インストールする。
+  bios のみでは入らない。zpkg の USE 条件付き依存(M10)をブートローダーに適用した形
+- [x] **zignos-install** — ファームウェアに合うモジュール一式が無い場合に停止し、
+  `zpkg use --package grub uefi`(または bios)+ `zpkg install -f grub` を案内
+- [x] **検証(2026-11-18)** — chroot で 3 通りをビルド:
+  uefi のみ 797 ファイル(efivar/efibootmgr が依存で入る)/ bios のみ 813 ファイル
+  (efibootmgr は入らない)/ 両方 1415 ファイル。USE 変更で旧プラットフォームの
+  owned ファイルが prune されることも確認。両プラットフォーム構成で BIOS/UEFI
+  イメージとも **BOOT CHECK PASSED**(7.1.8)
 
 
 ## M0: リポジトリ骨格(完了条件)
