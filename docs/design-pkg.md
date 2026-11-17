@@ -100,7 +100,7 @@ $ZPKG_DB/<name>/
 - 書き込みは `tmp` + `rename` で原子的に行う
 - `world` ファイル(明示インストール集合)は `$ZPKG_DB/world` に置く(1行1パッケージ、ソート済み)
 
-manifest の 1 行形式(空白区切り。v0 はパスに空白を含めない):
+manifest の 1 行形式(空白区切り):
 
 ```
 file <sha256> <path>
@@ -108,7 +108,11 @@ dir  <path>
 link <target> <path>
 ```
 
-`<path>` はルート(`$ZPKG_ROOT`)からの相対パス。
+`<path>` はルート(`$ZPKG_ROOT`)からの相対パス。**空白・タブ・引用符・
+バックスラッシュを含むパスは Go の文字列リテラルとしてクォートする**
+(例: `file <sha> "usr/lib/firmware/...Intel Corp.-VALLEYVIEW C0 PLATFORM.txt"`)。
+linux-firmware に実在する空白入りファイル名がきっかけ(M22)。クォートの無い
+旧形式の行はそのまま(パスの空白も含めて)読めるため、既存 DB の互換性は保たれる。
 
 ## レシピの任意メタデータ(size 2)
 
@@ -279,3 +283,4 @@ zpkg はカテゴリディレクトリを `ZPKG_REPOS` に指定して使う。�
 
 - **install**: destroot のマニフェストを生成 → 既存のインストール済みパッケージとの**所有権競合検出** → ファイルコピー → DB 記録
 - **remove**: マニフェストと実ファイルの整合確認(改変されていたら中断。`ZPKG_FORCE=1` で強制)→ ファイル削除 → 空ディレクトリ掃除 → DB から削除
+  - ディレクトリ掃除は **Lstat で実ディレクトリと確認できたものだけ**を対象にする。usr-merge の `/lib`・`/bin`・`/sbin` はシンボリックリンクなので、`os.Remove` するとリンク自体が消えて全バイナリが起動不能になる(linux-firmware の `dir lib` で実際に発生 — M22 で修正)

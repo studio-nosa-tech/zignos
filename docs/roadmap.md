@@ -6,7 +6,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-17)
 
-- **base.list 85 パッケージ**(唯一の定義)/ 12G ブータブルイメージ。レシピツリーは 102 個(core 69 + main 33)
+- **base.list 85 パッケージ**(唯一の定義)/ 12G ブータブルイメージ。レシピツリーは 103 個(core 69 + main 34)
 - 起動: BIOS → GRUB 2.14 → kernel 7.1.8 → OpenRC 0.64.1 → シリアルログイン(shadow)
 - ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
 - 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)。実機では kernel 側の CFG80211/MAC80211 + firmware が別途必要
@@ -145,6 +145,22 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   「already owned by util-linux」で判明 → レシピ削除)
 - [x] **HW 情報ツール(main/)** — `lshw B.02.20` / `dmidecode 3.7` / `smartmontools 7.5`(smartctl)。
   実機持ち込み時の型番・メモリスロット・ディスク健全性の確認用
+- [x] **linux-firmware 20261019(main/)** — kernel がロードする firmware 一式(導入 2.0 GiB、
+  7794 ファイル)。tarball 1.0 GiB かつ 12G イメージの空きが ~3.9 GiB しかないため
+  **base.list 外**。実機では `zpkg install linux-firmware` で導入。`make dedup` は
+  rdfind 未導入のため未使用。検証: インストール → 空白入りパスを `zpkg owner` で解決 →
+  削除で `/lib` が残ることまで確認
+- [x] **manifest の空白パス対応** — linux-firmware に `...Intel Corp.-VALLEYVIEW C0
+  PLATFORM.txt` のような空白入りファイル名があり、旧パーサ(`strings.Fields`)が
+  `malformed file entry` で停止。**空白・引用符・バックスラッシュを含むパスを Go の
+  クォート形式で書く**ようにし、旧形式の行も読めるよう後方互換を維持(unit test 追加)。
+  インストール先は usr-merge に合わせて `/usr/lib/firmware`(kernel は `/lib/firmware`
+  経由で解決)
+- [x] **usr-merge 削除バグ(重大)** — linux-firmware の remove で、マニフェストの
+  `dir lib` を空ディレクトリとして `os.Remove` した結果 **`/lib` シンボリックリンクが
+  消え**、動的リンクのバイナリが全て `required file not found` で起動不能になった。
+  ディレクトリ掃除は **Lstat で実ディレクトリと確認できたものだけ**に修正し、
+  `/lib` が残る回帰テストを追加。chroot は `ln -s usr/lib /lib` で復旧
 - [x] **initscripts r4** — messagebus アカウント + `init.d/dbus`(boot runlevel、
   `start_pre` で uuid 生成と `/run/dbus`)/ `init.d/wpa_supplicant`(`WPA_IFACE` で IF 指定、
   ctrl_interface は `/run/wpa_supplicant`・group wheel)。**r5 で起動試験の修正**:
