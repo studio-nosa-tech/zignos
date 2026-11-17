@@ -56,6 +56,7 @@ zpkg recover           # 中断されたトランザクションの修復
 - [roadmap.md](docs/roadmap.md) — マイルストーン M0–M25 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(SystemRescue・dd・zignos-install・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball(Gentoo 流: chroot して zpkg でカーネル/GRUB を導入)
+- [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
 - [design-pkg.md](docs/design-pkg.md) — zpkg 設計(レシピ形式・DB schema 2・USE・フック・トランザクション)
 - [design-system.md](docs/design-system.md) — システム設計(init・コンソール/SSH・特権昇格・カーネル方針)
 - [design-bootstrap.md](docs/design-bootstrap.md) — bootstrap 設計(seed 方式・ローリングリリース・base.list)
@@ -70,5 +71,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M22**(2026-11-17): WiFi スタック(wpa_supplicant/iw/libnl)+ D-Bus system bus + HW 情報ツール(lshw/dmidecode/smartmontools)・initscripts r4 — 完走
 - **M23**(2026-11-17): 実機インストールガイド(install.md)・SystemRescue 推奨・NVMe/PARTUUID・VGA サービス — 完走
 - **M24**(2026-11-17): initramfs(busybox + root=UUID)・UEFI(GPT/ESP + BOOTX64.EFI)・汎用カーネル(x86_64_defconfig + モジュール + kmod) — 完走(BIOS/UEFI のイメージ起動・インストーラ e2e 合格)
-- **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)
+- **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)。**[ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha) として公開**
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

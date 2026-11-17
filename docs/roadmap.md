@@ -65,6 +65,10 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
   `/boot/vmlinuz` 13MB + `initramfs.img` 1.3MB、EFI モジュール 601、grub-mkstandalone 動作**
 - [x] **`docs/stage3.md`** — Gentoo 流の手順(ディスク準備 → 展開 → chroot → zpkg →
   fstab(UUID)→ GRUB(BIOS/UEFI)→ 初回設定)。seed/イメージ/installer との違いも記載
+- [x] **GitHub Release `ZIGNOS-2026.11.17-alpha` 公開** — `studio-nosa-tech/zignos` に
+  stage3 を公開。GitHub の 1 ファイル 2 GiB 制限のため
+  **part-01/02(1000MiB)+ part-03(151MiB)+ sha256** の 4 アセットに分割。
+  Private リポジトリのため Organization メンバーのみ閲覧可
 
 ## M0: リポジトリ骨格(完了条件)
 

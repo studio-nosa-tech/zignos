@@ -16,6 +16,19 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 > chroot 後に `zpkg install linux grub` で 88 パッケージ・`/boot/vmlinuz` +
 > `/boot/initramfs.img`・EFI モジュール 601 個まで確認済み。
 
+## 配布(GitHub Release)
+
+- [ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha)
+- GitHub の 1 ファイル 2 GiB 制限のため **3 分割**で添付している
+  (`zignos-stage3-20261117-x86_64.tar.xz.part-01..03` + `.sha256`)
+
+```sh
+cat zignos-stage3-20261117-x86_64.tar.xz.part-* > zignos-stage3-20261117-x86_64.tar.xz
+sha256sum --check zignos-stage3-20261117-x86_64.tar.xz.sha256
+```
+
+> リポジトリは Private のため、この Release は Organization メンバーのみ閲覧できる。
+
 ## ビルド
 
 build VM(`$ZIGNOS_ROOT` がマウント済み)で:
