@@ -174,7 +174,9 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   v1→v2 e2e で確認: drop だけが消え keep は残る)
 - [x] **zpkg レシピの罠** — `cp -a /sources/zignos-zpkg "$ZPKG_WORKDIR/zpkg-src"` は
   workdir に旧コピーがあると**その中へネスト**し、古い v0 バイナリを黙って再ビルド
-  していた(実走行で判明)。`rm -rf` してからコピーするよう修正し revision 1 に
+  していた(実走行で判明)。`rm -rf` してからコピーするよう修正し revision 1 に。
+  さらに bootstrap の Go は trimmed ビルドで `GOROOT` を環境からしか取らないため、
+  レシピで `GOROOT=/usr/local/go` を既定にする修正(r2)
 - [x] **base.list 85 パッケージ** — dbus + libnl/wpa_supplicant/iw を追加。
   カーネル側は CFG80211/MAC80211 + ドライバ + firmware が実機で別途必要(コメントに明記)
 - [x] **dbus ビルドの知見** — 1.16 は autotools を削除済み(meson のみ)。`--runstatedir` は
