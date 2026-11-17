@@ -145,7 +145,9 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   grub.cfg を `console=tty0 console=ttyS0` に(timeout 5 秒)
 - [x] **イメージの root=PARTUUID 化** — `make-image.sh` が MBR の disk id から PARTUUID を
   求めて grub.cfg に書く。イメージを USB/SATA/NVMe のどこへ `dd` しても起動できる
-  (従来は QEMU 専用の `/dev/vda1`)
+  (従来は QEMU 専用の `/dev/vda1`)。**実走行で罠**: GRUB の `boot.img` を 446 バイト
+  書くと MBR disk id(オフセット 440)がゼロ上書きされ PARTUUID が壊れる → **440 バイト**
+  に変更し、書き込み後に disk id と PARTUUID の一致をアサート。`BOOT CHECK PASSED`
 - [x] **initscripts r6** — VGA ログイン用 `console-vga`(agetty tty1)を同梱。
   ただし現カーネルに `CONFIG_VT` が無いため **runlevel には未登録**
   (VT 追加後に `rc-update add console-vga default`)。securetty に tty1/tty2 を追加、
