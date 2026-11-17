@@ -4,13 +4,13 @@
 
 独自系 Linux ディストリビューション。ゼロからビルドし、ソースベースのパッケージ管理(zpkg)を持つ**ローリングリリース**の実用ディストリを目指します。
 
-## 現在できること(2026-11-17 時点)
+## 現在できること(2026-11-18 時点)
 
-- **79 パッケージのベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 + 常用ツール一式
+- **89 パッケージのベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 + 常用ツール一式
   - エディタ: vim / nano / less — シェル環境: bash / coreutils / tmux
   - ネットワーク: dhcpcd / openssh / curl / wget / rsync / iproute2(`ip` / `ss`)
   - ドキュメント: man-db + man-pages + groff(`man 2 open` が動く)
-  - スクリプト言語: python3 3.14(ssl/ctypes 対応)/ perl — ビルドツール: gcc / make / m4 / patch
+  - スクリプト言語: python3 3.14(ssl/ctypes 対応)/ perl — ビルドツール: gcc / make / cmake / meson / ninja
 - **起動から運用まで**: GRUB → OpenRC → シリアルログイン(shadow)→ dhcpcd → sshd
   - `zignos-install` で実ディスクへ自己インストール(実走行合格済み)、wheel ユーザー作成 + SSH 鍵配布、root の SSH ログインは無効
   - 特権昇格は **doas**(`permit persist :wheel`)。sudo は main/ リポジトリに用意(好みで)
@@ -48,7 +48,7 @@ zpkg recover           # 中断されたトランザクションの修復
 |---|---|
 | [zignos](https://github.com/studio-nosa-tech/zignos) | プロジェクトトップ(このリポジトリ): ロードマップ・設計ドキュメント |
 | [zpkg](https://github.com/studio-nosa-tech/zpkg) | パッケージマネージャ本体(Go、単一静的バイナリ) |
-| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 79 パッケージ、`main/`、`desktop/`) |
+| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 72・`main/` 35・`desktop/`) |
 | [zignos-build](https://github.com/studio-nosa-tech/zignos-build) | bootstrap・base.list・イメージ/seed 作成・QEMU テストのスクリプト群 |
 
 ## ドキュメント
@@ -72,4 +72,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M23**(2026-11-17): 実機インストールガイド(install.md)・SystemRescue 推奨・NVMe/PARTUUID・VGA サービス — 完走
 - **M24**(2026-11-17): initramfs(busybox + root=UUID)・UEFI(GPT/ESP + BOOTX64.EFI)・汎用カーネル(x86_64_defconfig + モジュール + kmod) — 完走(BIOS/UEFI のイメージ起動・インストーラ e2e 合格)
 - **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)。**[ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha) として公開**
+  - **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

@@ -217,10 +217,15 @@ binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。r
 install / remove は**ジャーナル付きトランザクション**として動く:
 
 - 作業中の状態は `$ZPKG_DB/.txn/` に置く:
-  - `journal.json` — 種別(install/remove)・フェーズ・置き換えたパス・新規作成パス・削除予定パス
+  - `journal.json` — 種別(install/remove)・フェーズ・削除予定パス(remove)。install はヘッダのみ
+  - `journal.log` — install の新規作成/置き換えパスを 1 行 1 イベントで**追記**(fsync 付き)
   - `backup/` — 置き換え対象ファイルの移動先
-- **Apply の流れ**: 置き換え対象を backup へ移動 → 新ファイルを tmp+rename で配置 →
+- **Apply の流れ**: 追記ログにイベントを書く(`replaced` は backup へ移す**前**、`created` は
+  配置**前**)→ 置き換え対象を backup へ移動 → 新ファイルを tmp+rename で配置 →
   phase=installed → `db.Save`(fsync 付き)→ `.txn` を削除(コミット)
+  - 追記ログにした理由: パス一覧を毎回 `journal.json` へ書き直す方式は O(ファイル数²) で、
+    cmake(4381 ファイル)のインストールに 13 分かかった。追記化後は **49 秒**(2026-11-18 実測)。
+    旧形式(配列を journal.json に持つ)のジャーナルも読める
 - **Apply が失敗したらその場でロールバック**(backup から復元、作成ファイル削除)。
   アップグレード失敗時は**旧レコードを保持**する(`hadrecord` フラグ。復元された旧ファイルと
   マニフェストが一致するため)

@@ -4,9 +4,9 @@
 M2 以降の各節は**実走行の記録**(実走行で判明した修正を含む)でもある。現状サマリは
 [README.md](../README.md) の「ステータス」も参照。
 
-## 現在のシステム(2026-11-17)
+## 現在のシステム(2026-11-18)
 
-- **base.list 88 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 105 個(core 71 + main 34)
+- **base.list 89 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 107 個(core 72 + main 35)
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → serial/VGA ログイン(shadow)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
@@ -46,6 +46,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M23 | 実機インストール準備(install.md・NVMe/PARTUUID・VGA) | 完了(2026-11-17) | - |
 | M24 | initramfs + UEFI + 汎用カーネル(モジュール/kmod) | 完了(2026-11-17 実走行) | - |
 | M25 | stage3 tarball(Gentoo 流の chroot ベース) | 完了(2026-11-17 実走行) | - |
+| M26 | fastfetch ブランディング + CMake + zpkg ジャーナル高速化 | 完了(2026-11-18 実走行) | - |
 
 次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -69,6 +70,28 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
   stage3 を公開。GitHub の 1 ファイル 2 GiB 制限のため
   **part-01/02(1000MiB)+ part-03(151MiB)+ sha256** の 4 アセットに分割。
   Private リポジトリのため Organization メンバーのみ閲覧可
+
+## M26: fastfetch ブランディング + CMake(2026-11-18 完走)
+
+- [x] **`core/cmake 4.5.0`** — fastfetch のビルドに CMake >= 3.21 が必要。`./bootstrap` で
+  自己完結ビルド(OpenSSL・ccmake・テスト無効、追加ビルド依存なし)。**base.list 89 パッケージ**
+- [x] **`main/fastfetch 2.71.0`** — CMake ビルド。`ENABLE_IMAGE_LOGO=OFF`(sixel/kitty/chafa は
+  使わない)、`BUILD_FLASHFETCH=OFF`、Lua/libzfs 無効。66 ファイル。実行時リンクは libc/libm のみ
+- [x] **ネオンオービットロゴ** — ユーザー作成の PNG(白 Z + 紫の軌道リング + スパークル)を
+  chafa で **47x15 の ANSI トゥルーカラー**に変換し `/usr/share/zignos/fastfetch/logo.txt` として同梱。
+  透過処理(輝度→アルファ)で黒背景を消し、端末の背景色に馴染ませる。元 PNG も同梱
+- [x] **`/etc/fastfetch/config.jsonc`** — `file-raw` ロゴ(width 47/height 15)、キー色 magenta、
+  OS/Host/Kernel/Uptime/Init System/Packages/Shell/Terminal/CPU/GPU/Memory/Disk/Local IP + colors
+- [x] **`/etc/os-release` を initscripts r10 で提供** — `NAME=ZIGNOS`,
+  `PRETTY_NAME="ZIGNOS 2026.11.17-alpha"`。fastfetch の os モジュールが ZIGNOS と表示する
+- [x] **Packages 行** — fastfetch は zpkg を知らないため command モジュールで
+  `zpkg list | wc -l` を表示(実測 105)
+- [x] **表示確認** — chroot 内 `fastfetch` で 15 行のロゴ + 情報が桁揃えで表示されることを確認
+- [x] **zpkg ジャーナルの高速化** — install のパス一覧を毎ファイル `journal.json` へ書き直す
+  方式は O(n²) で、cmake(4381 ファイル)に **13 分**かかっていた。追記専用の
+  `journal.log`(1 行 1 イベント、fsync 付き、クラッシュ時は途中行を無視)に変更し **49 秒**へ。
+  旧形式のジャーナルも引き続き読める
+
 
 ## M0: リポジトリ骨格(完了条件)
 
