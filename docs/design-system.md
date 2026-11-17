@@ -48,8 +48,9 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 - **DHCP は dhcpcd を直接サービス化**する(`initscripts/init.d/dhcpcd`)。**ベースでは自動有効化しない**
   (M28 以降の最小構成。`zpkg install dhcpcd && rc-update add dhcpcd boot`)。net-scripts を導入していないため stock の `network` サービスは使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`after mdev`、`provide net`
 - **sshd**(`initscripts/init.d/sshd`, opt-in): `after dhcpcd`、`use net dns logger`。`start_pre` で `/run/sshd` を作り、ed25519 ホスト鍵が無ければ `ssh-keygen` で生成(イメージに鍵を同梱しないので、インストールごとに固有鍵になる)
-- **root の SSH ログインは無効**(sshd を `-o PermitRootLogin=no` で起動)。ログインは `zignos-install` が作る一般ユーザー(wheel 所属)で行う。コンソールの root は復旧用に残す
-- ユーザー作成はインストーラの責務: 対話でユーザー名/パスワード、`ZIGNOS_USER`/`ZIGNOS_PASSWORD` で非対話指定。SSH 鍵は実行中 root の `authorized_keys` を引き継ぐ(対話時は貼り付けも可)- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
+- **root の SSH ログインは無効**(sshd を `-o PermitRootLogin=no` で起動。sshd 自体は openssh を入れた場合のみ)。ログインは `zignos-install` が作る一般ユーザー(wheel 所属)で行う。コンソールの root は復旧用に残す
+- ユーザー作成はインストーラの責務: 対話でユーザー名/パスワード、`ZIGNOS_USER`/`ZIGNOS_PASSWORD` で非対話指定。SSH 鍵は実行中 root の `authorized_keys` を引き継ぐ(openssh を入れた場合に有効。対話時は貼り付けも可)
+- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
 
 ## D-Bus と WiFi(M22 で確定)
 
@@ -74,7 +75,7 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
   独自 `start()` で実行するため `rc-status` に "crashed" と出ない。
   **モダンカーネルは uevent helper(`/proc/sys/kernel/hotplug`)を廃止**しており、
   起動後に挿した機器の自動ロードはしない(必要なら udev 導入か手動 `modprobe`)
-- **wpa_supplicant 2.12** は nl80211 + libnl + システム OpenSSL でビルドし、D-Bus 制御 IF も有効。`/etc/wpa_supplicant/wpa_supplicant.conf` はモード 600、`ctrl_interface=/run/wpa_supplicant`(group wheel)なので `wpa_cli` で設定できる(`update_config=1` で `save_config` が永続化)。**default runlevel には入れない**(wlan の無い機体で毎回 failed になるため)。WiFi 機では `rc-update add wpa_supplicant default` を実行する
+- **wpa_supplicant 2.12**(main/ から任意インストール)は nl80211 + libnl + システム OpenSSL でビルドし、D-Bus 制御 IF も有効(dbus を入れた場合)。`/etc/wpa_supplicant/wpa_supplicant.conf` はモード 600、`ctrl_interface=/run/wpa_supplicant`(group wheel)なので `wpa_cli` で設定できる(`update_config=1` で `save_config` が永続化)。**default runlevel には入れない**(wlan の無い機体で毎回 failed になるため)。WiFi 機では `rc-update add wpa_supplicant default` を実行する
 - **WiFi ドライバは汎用カーネルのモジュール**として同梱(iwlwifi/ath9k/ath10k/ath11k/
   rtw88/rtw89/mt76/brcmfmac)。firmware は `main/linux-firmware` 20261019 を
   実機で `zpkg install linux-firmware` して導入する(1.0 GiB の tarball / 導入 2.0 GiB

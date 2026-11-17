@@ -4,6 +4,9 @@
 M2 以降の各節は**実走行の記録**(実走行で判明した修正を含む)でもある。現状サマリは
 [README.md](../README.md) の「ステータス」も参照。
 
+> 各マイルストーン節の数値・構成は**その時点の記録**。パッケージ数やベース構成は
+> 以後のマイルストーンで変わっている(現在は M28–M30 の節と下の「現在のシステム」が正)。
+
 ## 現在のシステム(2026-11-18)
 
 - **base.list 32 トップレベル = 依存込み 54 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 135 個(core 72 + main 63)
@@ -12,7 +15,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
 - 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)を main/ から任意インストール。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
 - サービス: ベースが有効化するのは mdev(hotplug+modprobe)/ console(ttyS0)/ console-vga(tty1) のみ。dhcpcd/dbus/sshd/chronyd/wpa_supplicant は入れてから自分で有効化
-- 運用: ベースは toolchain + coreutils + zpkg。エディタ / man / git / curl / wget / doas は main/ から任意インストール
+- 運用: ベースは toolchain + coreutils + zpkg。main/ には CLI ツール 63 個(エディタ / SSH / man / git / curl / wget / doas、M30 のネットワーク診断・ビルド・圧縮・監視)があり、任意インストール
 - zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`

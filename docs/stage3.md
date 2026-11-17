@@ -24,6 +24,8 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 ## 配布(GitHub Release)
 
 - [ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha)
+- **公開済みの tarball は M25 時点(86 パッケージ / 2.1 GiB)のもの**。現在の
+  最小構成(47 パッケージ / 966 MiB)は `make-stage3.sh` で再生成する
 - GitHub の 1 ファイル 2 GiB 制限のため **3 分割**で添付している
   (`zignos-stage3-20261117-x86_64.tar.xz.part-01..03` + `.sha256`)
 
@@ -44,8 +46,9 @@ sudo ./make-stage3.sh
 # 任意: ZIGNOS_ROOT=/mnt OUT=/var/tmp/stage3.tar.xz sudo -E ./make-stage3.sh
 ```
 
-`make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、base.list に無いパッケージ(ツール類)と
-linux/grub を **zpkg remove** で外してから固めます。DB と中身が一致した状態になります。
+`make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、**base.list の依存クロージャ**
+(chroot 内の `zpkg depends` で計算)に無いパッケージ(ツール類)と linux/grub を
+**zpkg remove** で外してから固めます。DB と中身が一致した状態になります。
 
 ## 使い方(Gentoo のインストールに近い流れ)
 
@@ -113,9 +116,8 @@ passwd
 
 # カーネル + モジュール + initramfs(/boot に生成される)
 # 続けて GRUB(USE フラグでファームウェアを選ぶ。指定なしは両方)
-zpkg use --package grub bios     # BIOS のみ(i386-pc)
-# または uefi のみ(x86_64-efi + efibootmgr が依存で入る)
-zpkg use --package grub uefi
+#   BIOS 機: zpkg use --package grub bios
+#   UEFI 機: zpkg use --package grub uefi   (efibootmgr も依存で入る)
 zpkg install linux grub
 
 # ルートファイルシステムの UUID を確認して fstab を書く
@@ -210,7 +212,7 @@ chroot を抜けて(`exit`)、`umount -R /mnt/zignos` してから再起動し�
 
 | 形態 | 中身 | 用途 |
 |---|---|---|
-| **stage3**(本ドキュメント) | base − linux/grub。カーネルなし | 自分でディスクへ展開し、chroot して zpkg で完成させる(Gentoo 流) |
+| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(47)。カーネルなし | 自分でディスクへ展開し、chroot して zpkg で完成させる(Gentoo 流) |
 | **seed**(`make-seed.sh`) | 実行中のフルシステム | 開発者が既存システムを複製・拡張する |
 | **イメージ**(`make-image.sh`) | 起動可能な完成ディスク像(BIOS/UEFI) | dd してすぐ起動する |
 | **installer**(`zignos-install`) | 実行中システムを別ディスクへコピー | USB から起動して内部ディスクへ導入する |

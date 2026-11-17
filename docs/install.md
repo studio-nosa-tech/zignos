@@ -4,14 +4,17 @@
 インストールする手順をまとめたものです。QEMU での起動確認は
 [design-bootstrap.md](design-bootstrap.md) と `zignos-build/qemu-test.sh` を参照してください。
 
-> **現状の対応範囲(2026-11-17)**
+> **現状の対応範囲(2026-11-18)**
 > - **BIOS/MBR と UEFI/GPT の両方**に対応しました(イメージは `UEFI=1` で UEFI 版を生成)
 > - カーネルは **x86_64_defconfig ベースの汎用設定**(ACPI/SATA/NVMe/USB/VT/VGA/
 >   UEFI GOP framebuffer + 主要 NIC)で、多くの PC で起動できます。GPU/WiFi/追加 NIC は
 >   モジュールとして同梱され、mdev(kmod)が自動ロードします
 > - **initramfs** が root を `root=UUID=` で解決して `switch_root` します
-> - 未対応: Secure Boot(無効化が必要)、LUKS/TPM、EFI NVRAM への登録
->   (UEFI は `/EFI/BOOT/BOOTX64.EFI` のフォールバックパスを使う)
+> - UEFI は `/EFI/BOOT/BOOTX64.EFI` のフォールバックパスで起動し、`efibootmgr` が
+>   あればインストーラが NVRAM エントリも登録します(ベースには含まない)
+> - **ベースは最小構成**(Gentoo の @system 相当、依存込み 54 パッケージ)。
+>   SSH / DHCP / エディタ / man は入っていないので、必要なものを `zpkg install` します
+> - 未対応: Secure Boot(無効化が必要)、LUKS/TPM
 > - 実機での動作検証はこれからです。問題があれば `dmesg` とカーネル設定
 >   (`core/linux/x86_64-generic.config`)を確認してください
 
@@ -156,11 +159,12 @@ zignos-install /dev/nvme0n1
 ```
 
 - 対話でユーザー名・パスワードを設定(既定ユーザー名は `zignos`)
-- `/root/.ssh/authorized_keys` があれば新ユーザーへ引き継ぎます
+- `/root/.ssh/authorized_keys` があれば新ユーザーへ引き継ぎます(openssh を入れた場合に有効)
 - 確認のため `YES` の入力を求められます。**対象ディスクの全データが消えます**
 - NVMe/eMMC(`/dev/nvme0n1` など)のパーティション名 `p1` にも対応しています
 - UEFI で起動した場合は自動的に GPT + ESP になり、`/EFI/BOOT/BOOTX64.EFI`
-  (ファームウェアのフォールバックパス)が書かれます。NVRAM エントリは作りません
+  (ファームウェアのフォールバックパス)が書かれます。`efibootmgr` が入っていれば
+  NVRAM エントリも登録します(無ければフォールバックパスだけで起動)
 - 画面に `installing GRUB (UEFI)` / `installing GRUB (BIOS)` と表示されます
 
 > UEFI の ESP は**インストール時に `/boot/efi` へマウントされるだけ**で、fstab には
@@ -248,12 +252,13 @@ zpkg list
 zpkg upgrade
 ```
 
-`/etc/fstab` は **PARTUUID** で書かれています。イメージを別ディスクへコピーした
-場合は PARTUUID が変わるため、`blkid` で確認して書き換えてください。
+`/etc/fstab` と GRUB の `root=` は **ファイルシステムの UUID** で書かれています
+(initramfs が busybox `blkid` で解決)。イメージを別ディスクへコピーした場合は
+UUID が変わるため、`blkid` で確認して書き換えてください。
 
 ```sh
 blkid /dev/nvme0n1p1
-# → PARTUUID="xxxxxxxx-01"
+# → UUID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" PARTUUID="xxxxxxxx-01"
 ```
 
 ## インストール後の設定
@@ -331,7 +336,8 @@ efibootmgr -o 0003,0001,0002
 
 ### 時刻・キーボード
 
-- RTC は UTC で扱います(chronyd が NTP 同期、`rtcsync`)
+- RTC は UTC で扱います。NTP 同期は `zpkg install chrony` のうえで
+  `rc-update add chronyd default`(ベースには含まれません)
 - タイムゾーンは現在 UTC 固定です(`tzdata` は未パッケージ。今後追加予定)
 - キーボード: `loadkeys jp106`(kbd の keymaps を使用)。恒久設定は
   `/etc/conf.d/keymaps` と keymaps サービス
@@ -377,8 +383,11 @@ ZIGNOS のカーネルは **`x86_64_defconfig`(カーネル同梱の汎用設定
 `x86_64-generic.config` を編集してカーネルを再ビルドします。
 
 ```sh
+# ベースにはエディタが無いので、まず好きなものを入れる(例: vim / nano)
+zpkg install vim
+
 # 例: NVIDIA GPU を組み込みにする / 使わないドライバを外す
-vi /usr/share/zignos/recipes/core/linux/x86_64-generic.config
+vim /usr/share/zignos/recipes/core/linux/x86_64-generic.config
 zpkg install -f linux          # カーネル + モジュール + initramfs を再生成
 ```
 
@@ -401,7 +410,7 @@ zpkg install -f linux          # カーネル + モジュール + initramfs を�
 | 起動時に fsck が走らない | 仕様(root は initramfs が ro マウント、fstab pass 0)。必要ならレスキュー環境で `e2fsck -f` |
 | ディスクが `/dev/nvme0n1` と表示される | 正常。`zignos-install` は `p1` 形式に対応。手動操作時は `nvme0n1p1` |
 | UEFI で OS が見つからない | UEFI モードで起動したか。ESP の `/EFI/BOOT/BOOTX64.EFI` を確認。BIOS 設定で CSM を切る |
-| root で SSH できない | 仕様(`PermitRootLogin=no`)。`zignos-install` が作ったユーザーでログイン |
+| root で SSH できない | 仕様(`PermitRootLogin=no`)。`zignos-install` が作ったユーザーでログイン(openssh を入れていない場合はローカルコンソールのみ) |
 
 ログの確認:
 
@@ -418,8 +427,9 @@ rc-status --all
 - **イメージはファームウェア別**: BIOS 版(MBR)と UEFI 版(GPT+ESP)を別々に生成。
   1 つのイメージで両対応(ハイブリッド)ではない
 - **Secure Boot は無効化が必要**: GRUB/カーネルは未署名
-- **UEFI の NVRAM 登録なし**: `/EFI/BOOT/BOOTX64.EFI` のフォールバックパスを使う。
-  一部のファームウェアでは手動でブートエントリ追加が必要な場合がある
+- **UEFI の NVRAM 登録は任意**: 基本は `/EFI/BOOT/BOOTX64.EFI` のフォールバックパス。
+  `efibootmgr`(main/)を入れておけばインストーラが自動登録し、手動でも
+  `efibootmgr --create ...` で追加できる
 - **暗号化なし**: LUKS、署名付きモジュール、TPM は未対応
 - **インストーラの構成は単純**: スワップや `/home` 分離は未対応(UEFI は ESP + root の 2 つ)
 - **WiFi は firmware 導入後**: `main/linux-firmware`(約 2.0 GiB)を入れて

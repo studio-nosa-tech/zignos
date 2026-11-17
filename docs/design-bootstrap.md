@@ -31,7 +31,7 @@ ZIGNOS は**ローリングリリース**を狙う。固定版(numbered release)
 | 層 | 対象 | 内容 |
 |---|---|---|
 | **cross bootstrap**(メンテナ専用) | 最初の1台を作る人 | `bootstrap.sh` の stage0/1/2。LFS 13.1 を参考にした cross ツールチェーン → chroot → zpkg による最終システム構築。**seed を作るためだけに存在する** |
-| **stage3**(利用者・開発者) | 2台目以降の実機 | `make-stage3.sh` が base.list − linux/grub の最小ベースを tar.xz で作る。ディスクへ展開して chroot し、`zpkg install linux grub` で完成させる(Gentoo/Exherbo 流。[stage3.md](stage3.md)) |
+| **stage3**(利用者・開発者) | 2台目以降の実機 | `make-stage3.sh` が **base.list の依存クロージャ − linux/grub**(47 パッケージ)を tar.xz で作る。ディスクへ展開して chroot し、`zpkg install linux grub` で完成させる(Gentoo/Exherbo 流。[stage3.md](stage3.md)) |
 | **seed 方式**(開発者) | 既存システムの複製 | `make-seed.sh` が現在のシステムから tar.gz を作り、展開して `zignos-enter.sh` で入る。以降のパッケージは zpkg が管理する |
 
 利用者も開発者も LFS の手順を知る必要はない。**stage3 が Gentoo の stage3 に相当する
@@ -102,6 +102,5 @@ seed は 3〜5GB あり、`/tmp` が tmpfs だとメモリを食い尽くして�
 - [x] cross bootstrap の完全独立化 — **/usr 配下は 2026-11-17 に完全 zpkg 管理**(linux-headers
       レシピ化で kernel headers も採用)。残る LFS 依存は stage0/1 の cross toolchain
       「構築手順」のみで、これは seed を作るメンテナ専用経路として温存する
-- [ ] `meson` のレシピ化 — openrc はビルド時にキャッシュから meson tarball を直接
-      展開している(python モジュールの配布手段として pip が無いことが障壁)。
+- [x] `meson` のレシピ化(M17 で完了。openrc/kmod はシステムの meson + ninja でビルドする)
 - [ ] seed の配布(現状は Private リポジトリ。公開時にどこへ置くか)

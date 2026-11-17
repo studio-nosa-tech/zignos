@@ -34,7 +34,7 @@ qemu-system-x86_64 -machine accel=tcg -m 1G \
 
 ```bash
 zpkg search vim        # レシピツリー(/usr/share/zignos/recipes 同梱)から検索
-zpkg info git          # 導入済みメタデータとレシピの版
+zpkg info linux        # 導入済みメタデータとレシピの版
 zpkg install <pkg>     # ビルドしてインストール(トランザクション)
 zpkg upgrade           # world をレシピの最新版へ
 zpkg recover           # 中断されたトランザクションの修復
@@ -53,7 +53,7 @@ zpkg recover           # 中断されたトランザクションの修復
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M25 の記録と次の課題
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M30 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(SystemRescue・dd・zignos-install・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball(Gentoo 流: chroot して zpkg でカーネル/GRUB を導入)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
@@ -72,9 +72,9 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M23**(2026-11-17): 実機インストールガイド(install.md)・SystemRescue 推奨・NVMe/PARTUUID・VGA サービス — 完走
 - **M24**(2026-11-17): initramfs(busybox + root=UUID)・UEFI(GPT/ESP + BOOTX64.EFI)・汎用カーネル(x86_64_defconfig + モジュール + kmod) — 完走(BIOS/UEFI のイメージ起動・インストーラ e2e 合格)
 - **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)。**[ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha) として公開**
-  - **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
-  - **M27**(2026-11-18): zpkg の出力を emerge 風に。インストール前に対象パッケージと USE フラグの一覧 + Total 件数を表示。`>>> Building` / `>>> Installing (i of n)` / `>>> Installed` / `>>> Skipping` / `>>> Removing`。端末では緑、ログではプレーン — 完走
-  - **M28**(2026-11-18): ベースを最小化(base.list 32 / 依存込み 54、stage3 47)し、サービスは opt-in に。`main/` に efibootmgr 18 + efivar 39 を追加し、UEFI インストーラは efibootmgr があれば NVRAM エントリを登録 — 完走
-  - **M29**(2026-11-18): grub に `bios` / `uefi` USE フラグ。選んだプラットフォームだけをビルドし、`uefi` は efibootmgr を条件付き依存で自動導入(未指定は両方)— 完走
-  - **M30**(2026-11-18): main/ に CLI ツール 26 個追加(iputils/ethtool/mtr/nmap/whois/iperf、automake/libtool/ccache/sqlite/fzf/lua、7zip/lz4/brotli/pigz/pv/nnn/entr、btop/wireguard-tools/age/restic/zsh/moreutils、xxhash)— 完走
+- **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
+- **M27**(2026-11-18): zpkg の出力を emerge 風に。インストール前に対象パッケージと USE フラグの一覧 + Total 件数を表示。`>>> Building` / `>>> Installing (i of n)` / `>>> Installed` / `>>> Skipping` / `>>> Removing`。端末では緑、ログではプレーン — 完走
+- **M28**(2026-11-18): ベースを最小化(base.list 32 / 依存込み 54、stage3 47)し、サービスは opt-in に。`main/` に efibootmgr 18 + efivar 39 を追加し、UEFI インストーラは efibootmgr があれば NVRAM エントリを登録 — 完走
+- **M29**(2026-11-18): grub に `bios` / `uefi` USE フラグ。選んだプラットフォームだけをビルドし、`uefi` は efibootmgr を条件付き依存で自動導入(未指定は両方)— 完走
+- **M30**(2026-11-18): main/ に CLI ツール 26 個追加(iputils/ethtool/mtr/nmap/whois/iperf、automake/libtool/ccache/sqlite/fzf/lua、7zip/lz4/brotli/pigz/pv/nnn/entr、btop/wireguard-tools/age/restic/zsh/moreutils、xxhash)— 完走
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

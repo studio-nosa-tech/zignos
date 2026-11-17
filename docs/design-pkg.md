@@ -38,11 +38,19 @@ install(競合検出 + DB 記録) / remove(internal/install, internal/pkgdb)
 
 ```
 recipes/core/<pkg>/
-├── version     # 1 行。必須
-├── sources     # 1 行 1 URL。省略可(ソースなしパッケージ)
-├── checksums   # 1 行 1 個の sha256。sources と同じ順・同数
-├── depends     # 1 行 1 パッケージ名。省略可
-└── build       # shell スクリプト。必須
+├── version       # 1 行。必須
+├── sources       # 1 行 1 URL。省略可(ソースなしパッケージ)
+├── checksums     # 1 行 1 個の sha256。sources と同じ順・同数
+├── depends       # 1 行 1 パッケージ名(flag?pkg 可)。省略可
+├── makedepends   # ビルド時のみの依存(flag?pkg 可)。省略可
+├── revision      # -rN。内容を変えたら必ず上げる
+├── slot          # 共存スロット(既定 0)
+├── iuse          # このレシピが理解する USE フラグ
+├── provides      # virtual 名(記録のみ)
+├── conflicts     # 同時インストール禁止(記録のみ)
+├── build         # shell スクリプト。必須(恒久的に shell)
+├── post_install  # 任意のフック(bash)
+└── post_remove   # 任意のフック(bash)
 ```
 
 パースルール: 空行と `#` 始まりの行は無視。`sources` と `checksums` は**行の順序で対応**する。`.patch` / `.diff` の sources は展開されず `$ZPKG_SRC` に配置される(build スクリプトで `patch -Np1 -i` に使う)。tarball 以外の展開は行われない。URL に `#ファイル名` の fragment を付けるとキャッシュファイル名を指定できる(GitHub のタグ tarball のような basename が貧弱な URL 向け。fragment はサーバには送信されない)。
@@ -114,7 +122,7 @@ link <target> <path>
 linux-firmware に実在する空白入りファイル名がきっかけ(M22)。クォートの無い
 旧形式の行はそのまま(パスの空白も含めて)読めるため、既存 DB の互換性は保たれる。
 
-## レシピの任意メタデータ(size 2)
+## レシピの任意メタデータ(schema 2)
 
 | ファイル | 意味 | 既定 |
 |---|---|---|
@@ -122,7 +130,9 @@ linux-firmware に実在する空白入りファイル名がきっかけ(M22)。
 | `slot` | 共存スロット(将来の複数バージョン用) | `0` |
 | `provides` | 提供する virtual 名(1行1個) | なし |
 | `conflicts` | 同時に入れてはいけないパッケージ | なし |
-| `makedepends` | ビルド時のみ必要な依存(1行1個) | なし |
+| `makedepends` | ビルド時のみ必要な依存(1行1個、`flag?pkg` 可) | なし |
+| `iuse` | レシピが理解する USE フラグ(1行1個) | なし |
+| `post_install` / `post_remove` | インストール/削除直後のフック(bash) | なし |
 
 `depends` は実行時依存。ビルド順序には `depends` + `makedepends` の両方を使う。
 
@@ -131,6 +141,9 @@ linux-firmware に実在する空白入りファイル名がきっかけ(M22)。
 - `depends`(+`makedepends`)の宣言に従い DFS でトポロジカルソート(依存が先、循環はエラー)
 - ソルバーなし。バージョン制約なし(名前のみ)。`provides`/`conflicts` は記録のみでまだ解決には使わない
 - 既にインストール済みのパッケージは build/install の対象からスキップ(`-f` で強制)
+- **`-f` は binpkg キャッシュを無視しない**: 同一 version+revision+実効 USE の
+  binpkg があればそれを使う。レシピの内容を変えたときは revision を上げること
+  (binpkg キーが変わり、ソースから再ビルドされる)
 
 ## USE フラグ(v0.9)
 
@@ -199,6 +212,7 @@ linux-firmware に実在する空白入りファイル名がきっかけ(M22)。
 
 | コマンド | 内容 |
 |---|---|
+| `build [-f] <pkg>...` | fetch → 検証 → destroot まで(インストールしない) |
 | `install [-f] [-p] [--asdeps] <pkg>...` | build/install。`-p` は pretend、`--asdeps` は world に追加しない |
 | `upgrade [-p] [--newuse] [pkg...]` | world(または指定 pkg)をレシピの版へ。`version.Compare(installed, recipe)` で判定。`--newuse` は実効 USE フラグが変わったパッケージも再ビルド |
 | `remove <pkg>...` | 削除 + world から除去 |
@@ -208,7 +222,8 @@ linux-firmware に実在する空白入りファイル名がきっかけ(M22)。
 | `use [flag|-flag]...` | グローバル USE の表示・編集(`-flag` で無効化) |
 | `use --package <pkg> [flag|-flag]...` | パッケージ単位 USE の表示・編集(`package.use`) |
 | `recover` | 中断されたトランザクションの修復(install はロールバック、remove は完了) |
-| `depends/build/list/search` | 従来どおり |
+| `mkindex [dir]` | binpkg リポジトリ用の `index.json` を生成(既定はローカルキャッシュ) |
+| `depends/list/search` | 依存順の表示 / 導入済み一覧 / レシピ検索 |
 
 binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。revision や実効オプションが変わると別ファイルになる。
 
@@ -219,8 +234,8 @@ binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。r
 
 ```
 These are the packages that will be installed, in order:
-  [1] fastfetch-2.71.0-r2        USE=""
-  [2] cmake-4.5.0 (dependency)   USE=""
+  [1] fastfetch-2.71.0-r2     USE=""
+  [2] cmake-4.5.0 (dependency)  USE=""
 
 Total: 2 packages (1 target, 1 dependency)
 ```

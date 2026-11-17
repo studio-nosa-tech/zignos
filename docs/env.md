@@ -30,9 +30,9 @@ sudo dnf install gcc gcc-c++ make gawk texinfo bison flex perl python3 \
 ## Go のインストール(zpkg 開発に必要)
 
 ```bash
-# 例: 1.22 系(バージョンは go.mod に合わせる)
-curl -LO https://go.dev/dl/go1.22.5.linux-amd64.tar.gz
-sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.22.5.linux-amd64.tar.gz
+# 例: 1.27 系(バージョンは go.mod に合わせる)
+curl -LO https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.27.4.linux-amd64.tar.gz
 export PATH=$PATH:/usr/local/go/bin   # ~/.bashrc にも追記
 ```
 
@@ -66,17 +66,28 @@ ZPKG_ROOT=/tmp/zpkg-test ZPKG_REPOS=$PWD/testdata/repos/core ./zpkg install hell
 /tmp/zpkg-test/bin/hello2
 ```
 
-## QEMU 起動テスト(M3 以降)
+## QEMU 起動テスト
 
-`zignos-build/qemu-test.sh` に骨格を用意する。基本形:
+`zignos-build/qemu-test.sh` が BIOS/UEFI の起動確認を自動化している
+(シリアルログイン → `ZIGNOS-BOOT-OK <kernel>` を確認)。
+
+```bash
+# BIOS(既定)
+IMG=/var/tmp/zignos-bios.img ./qemu-test.sh check
+
+# UEFI(OVMF。OVMF_VARS はスクリプトがコピーする)
+UEFI=1 IMG=/var/tmp/zignos-uefi.img ./qemu-test.sh check
+```
+
+QEMU を直接叩く場合:
 
 ```bash
 qemu-system-x86_64 -m 2G -smp 2 \
-  -drive file=rootfs.img,format=raw \
+  -drive file=zignos-bios.img,format=raw,if=virtio \
   -nographic
 ```
 
-## ビルド VM 運用メモ(実走行で学んだこと、2026-11-17)
+## ビルド VM 運用メモ(実走行で学んだこと、2026-11-18 更新)
 
 build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 
@@ -112,6 +123,16 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 - **make-image は `$ZIGNOS_ROOT/dev` をアンマウントしない**(M24 で修正)。`$ZIGNOS_ROOT/dev` が
   ホスト `/dev` の bind のとき `$ZIGNOS_ROOT/dev/pts` を外すとホストの devpts まで外れ、
   build VM の sshd が壊れる。tar の exclude で十分
+- **VM の時計が遅れていると TLS 検証が落ちる**(2026-11-18 実例: nmap.org の新証明書が
+  「not yet valid」)。zpkg の取得は Go の TLS なので、ホストで `curl -k` したソースを
+  `$ZIGNOS_ROOT/var/cache/zpkg/<URL の basename>` に置けばキャッシュとして使われる。
+  根本対応は VM の NTP 同期(`timedatectl set-ntp true` など)
+- **`/mnt` の木は最小ベース**(M28 以降、依存込み 54 パッケージ)。chroot 内に
+  vim/git/curl/ssh は無い。ホスト側の git で作業し、必要なら `zpkg install <tool>` で入れる
+- **ホストのディスクを圧迫しない**: `/var/tmp` の 12G イメージを何本も残さない。
+  stage3 の tar.xz は約 1GB(47 パッケージ)。`df -h /` を確認してから作る
+- **zpkg の出力は `>>>` のフェーズ行**(`>>> Building` / `>>> Installing (i of n)` /
+  `>>> Installed`)。ログでは ANSI 色を出さない(`NO_COLOR` でも無効化できる)
 
 ## クイックスタート(VM 上でシステムを更新する)
 
