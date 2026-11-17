@@ -99,6 +99,10 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 ビルド/インストールが「どのパッケージの何の最中か」分からないという指摘を受け、
 Portage(emerge)風のフェーズ行を入れた。
 
+- [x] **事前サマリ** — 処理前に「These are the packages that will be installed, in order:」として
+  `[i] name-version` + `(dependency)` + `USE="flags"` を並べ、最後に
+  `Total: N packages (T targets, D dependencies)` を出す。USE は `iuse` を基準に
+  `flag` / `-flag` 表記(有効フラグのみならず無効も見える)。`-p` はこの一覧だけ出して終了
 - [x] **Building** — `>>> Building fastfetch-2.71.0-r2` をビルドスクリプトの前に、
   `>>> Built ... (66 files) in 1m2s` を後に出す。ビルドスクリプトの出力はそのまま流す
 - [x] **Installing** — `>>> Installing (1 of 2) fastfetch-2.71.0-r2`(実際に処理する

@@ -214,6 +214,17 @@ binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。r
 
 ### 出力(emerge 風のフェーズ表示)
 
+ビルドの前に、これから処理するパッケージと実効 USE フラグの一覧を出す
+(Portage の "These are the packages that would be merged" 相当)。その下に件数が入る:
+
+```
+These are the packages that will be installed, in order:
+  [1] fastfetch-2.71.0-r2        USE=""
+  [2] cmake-4.5.0 (dependency)   USE=""
+
+Total: 2 packages (1 target, 1 dependency)
+```
+
 ビルドとインストールは `>>>` 付きのフェーズ行で区切る(Portage 風)。ビルドスクリプトの
 出力はそのまま流れるので、どこからどこまでが 1 パッケージなのかが分かる:
 
@@ -226,12 +237,16 @@ binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。r
 >>> Installed fastfetch-2.71.0-r2
 ```
 
+- 一覧の USE はレシピの `iuse` を基準にし、有効を `flag`、無効を `-flag` で示す
+  (iuse に無いが有効なフラグも末尾に表示)。並びはアルファベット順
+- `(dependency)` は依存として自動で入るパッケージ。コマンドラインで指定したものが
+  target として数えられる
 - `(i of n)` はその実行で実際に処理するパッケージ数(インストール済みでスキップする
   ものは数えない)。依存は自動で先に処理される
 - binpkg キャッシュ/リポジトリから入れるときは `>>> Installing (1 of 1) foo-1.0 (binpkg)`
   となり、Building は出ない
-- スキップは `>>> Skipping foo-1.0 (already installed)`、pretend は
-  `>>> Would install foo-1.0` / `>>> Would build foo-1.0`
+- スキップは `>>> Skipping foo-1.0 (already installed)`。pretend(`-p`)は一覧と Total だけを
+  出して終了する
 - `remove` も `>>> Removing (1 of 2) foo` / `>>> Removed foo`
 - 色は stdout が端末のときだけ緑(`NO_COLOR` または `TERM=dumb` で無効)。ログやパイプ
   では ANSI を出さない
