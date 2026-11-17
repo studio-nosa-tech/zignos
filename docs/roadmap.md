@@ -45,8 +45,26 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M22 | WiFi スタック(libnl/wpa_supplicant/iw)+ D-Bus + HW 情報ツール | 完了(2026-11-17 実走行) | - |
 | M23 | 実機インストール準備(install.md・NVMe/PARTUUID・VGA) | 完了(2026-11-17) | - |
 | M24 | initramfs + UEFI + 汎用カーネル(モジュール/kmod) | 完了(2026-11-17 実走行) | - |
+| M25 | stage3 tarball(Gentoo 流の chroot ベース) | 完了(2026-11-17 実走行) | - |
 
-次の候補: **実機用カーネルプロファイル**(ACPI/SATA/NVMe/USB/VT + WiFi ドライバ)と実機ブート検証 / GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
+次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
+
+## M25: stage3 tarball(2026-11-17 完走)
+
+- [x] **`make-stage3.sh`** — `$LFS` をコピーし、base.list に無いパッケージ(ツール類)と
+  linux/grub を `zpkg remove` で外して tar.xz に固める。**base.list − linux/grub = 86
+  パッケージ / 2.1 GiB**。DB・world と中身が一致する
+- [x] **中身** — glibc/gcc/binutils/bash/coreutils/zpkg/openrc/initscripts/kmod/python3/
+  perl/openssh/dbus/wpa_supplicant などビルド可能なベース。usr-merged(`/bin`,`/sbin`,
+  `/lib` は symlink)、**root はロック**、fstab/resolv.conf の雛形、
+  `/usr/share/zignos/recipes` 同梱、`/etc/zignos-stage3` にビルド情報
+- [x] **除外** — カーネル、initramfs、モジュール、GRUB、`/boot` の中身、マシン固有情報
+  (machine-id・ホスト鍵・root パスワード)。unowned の `core.img` も除去
+- [x] **検証(2026-11-17)** — 2.1 GiB tarball を展開 → `zignos-enter.sh` で chroot →
+  `zpkg list` 86 → `zpkg install linux grub`(binpkg から 1m38s)→ **88 パッケージ、
+  `/boot/vmlinuz` 13MB + `initramfs.img` 1.3MB、EFI モジュール 601、grub-mkstandalone 動作**
+- [x] **`docs/stage3.md`** — Gentoo 流の手順(ディスク準備 → 展開 → chroot → zpkg →
+  fstab(UUID)→ GRUB(BIOS/UEFI)→ 初回設定)。seed/イメージ/installer との違いも記載
 
 ## M0: リポジトリ骨格(完了条件)
 
