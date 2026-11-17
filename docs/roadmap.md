@@ -146,8 +146,15 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] **HW 情報ツール(main/)** — `lshw B.02.20` / `dmidecode 3.7` / `smartmontools 7.5`(smartctl)。
   実機持ち込み時の型番・メモリスロット・ディスク健全性の確認用
 - [x] **initscripts r4** — messagebus アカウント + `init.d/dbus`(boot runlevel、
-  `start_pre` で uuid 生成と `/run/dbus`)/ `init.d/wpa_supplicant`(default runlevel、
-  `WPA_IFACE` で IF 指定、ctrl_interface は `/run/wpa_supplicant`・group wheel)
+  `start_pre` で uuid 生成と `/run/dbus`)/ `init.d/wpa_supplicant`(`WPA_IFACE` で IF 指定、
+  ctrl_interface は `/run/wpa_supplicant`・group wheel)。**r5 で起動試験の修正**:
+  dbus に `--nofork`(fork すると supervisor が crash と誤認し多重起動)、sshd を
+  supervise-daemon + `-D` に(pidfile が無く「crashed」表示だった)、wpa_supplicant は
+  default runlevel から外す(wlan の無い機体で failed になるため。WiFi 機で
+  `rc-update add wpa_supplicant default`)
+- [x] **zpkg: upgrade 時の不要ファイル削除** — 旧マニフェストにあって新マニフェストに
+  無いファイルを、内容一致(sha256/リンク先)を条件に削除。編集済みファイルは残す。
+  削除は backup 経由なので失敗時ロールバック可能(unit test 追加)
 - [x] **base.list 85 パッケージ** — dbus + libnl/wpa_supplicant/iw を追加。
   カーネル側は CFG80211/MAC80211 + ドライバ + firmware が実機で別途必要(コメントに明記)
 - [x] **dbus ビルドの知見** — 1.16 は autotools を削除済み(meson のみ)。`--runstatedir` は
