@@ -60,6 +60,7 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
   | sshd | default | `after dhcpcd`、ed25519 鍵は初回生成 |
   | chronyd | default | `after dhcpcd`、rtcsync + makestep |
   | wpa_supplicant | (手動) | `WPA_IFACE`(既定 wlan0)。WiFi 機では `rc-update add wpa_supplicant default` で有効化 |
+- `rc-status` で **mdev が "crashed" と表示されるのは仕様**(`mdev -s` はデバイス走査後に終了する短命コマンドで、常駐デーモンではない)。ホットプラグはカーネルの `/proc/sys/kernel/hotplug` 経由で動く
 - **wpa_supplicant 2.12** は nl80211 + libnl + システム OpenSSL でビルドし、D-Bus 制御 IF も有効。`/etc/wpa_supplicant/wpa_supplicant.conf` はモード 600、`ctrl_interface=/run/wpa_supplicant`(group wheel)なので `wpa_cli` で設定できる(`update_config=1` で `save_config` が永続化)。**default runlevel には入れない**(wlan の無い機体で毎回 failed になるため)。WiFi 機では `rc-update add wpa_supplicant default` を実行する
 - **カーネル側の WiFi は未整備**: イメージの断片には CFG80211/MAC80211 とドライバ・firmware を入れていない(実機検証時に追加する)。QEMU のゲストには wlan が無いため、サービスは起動しても「IF 不在」で待機する想定
 - **rfkill は util-linux が提供する** `/usr/sbin/rfkill` を使う(独立レシピはファイル競合になるため持たない)

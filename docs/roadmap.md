@@ -154,7 +154,11 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   `rc-update add wpa_supplicant default`)
 - [x] **zpkg: upgrade 時の不要ファイル削除** — 旧マニフェストにあって新マニフェストに
   無いファイルを、内容一致(sha256/リンク先)を条件に削除。編集済みファイルは残す。
-  削除は backup 経由なので失敗時ロールバック可能(unit test 追加)
+  削除は backup 経由なので失敗時ロールバック可能(unit test + `prunepkg` の
+  v1→v2 e2e で確認: drop だけが消え keep は残る)
+- [x] **zpkg レシピの罠** — `cp -a /sources/zignos-zpkg "$ZPKG_WORKDIR/zpkg-src"` は
+  workdir に旧コピーがあると**その中へネスト**し、古い v0 バイナリを黙って再ビルド
+  していた(実走行で判明)。`rm -rf` してからコピーするよう修正し revision 1 に
 - [x] **base.list 85 パッケージ** — dbus + libnl/wpa_supplicant/iw を追加。
   カーネル側は CFG80211/MAC80211 + ドライバ + firmware が実機で別途必要(コメントに明記)
 - [x] **dbus ビルドの知見** — 1.16 は autotools を削除済み(meson のみ)。`--runstatedir` は
@@ -163,7 +167,11 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - [x] 実走行検証(2026-11-17): dbus 1.16.4 + WiFi/HW 7 パッケージをビルド・インストール、
   `dbus-uuidgen --ensure` が `/var/lib/dbus/machine-id` を生成、`wpa_supplicant v2.12` /
   `iw 6.17` / `lshw B.02.20` / `dmidecode 3.7` / `smartctl 7.5`、`zpkg list` **101**
-- [ ] 次: イメージ再生成 + ゲスト起動で dbus/wpa_supplicant サービス確認、実機 WiFi 検証
+- [x] **イメージ再生成 + ゲスト起動確認(2026-11-17)**: `BOOT CHECK`(ログイン込み)+
+  `rc-service dbus status` = started(プロセスは supervise-daemon + dbus-daemon の 2 行)、
+  `dbus-send ... ListNames` が success、`ss -ltn` に :22(sshd started)、
+  wpa_supplicant は default runlevel に居ない(設計どおり)
+- [ ] 次: 実機 WiFi 検証(kernel の CFG80211/MAC80211 + ドライバ + firmware を断片へ追加)
 
 ## M21: CLI ツール 13 個追加(2026-11-17 完走)
 

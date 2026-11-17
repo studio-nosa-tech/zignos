@@ -66,4 +66,4 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M9–M12**(2026-11-16/17): zpkg v0.9 → 進化(DB schema 2・world/upgrade・USE・package.use/IUSE・フック・トランザクション) — 完走
 - **M13–M21**(2026-11-17): base.list 一本化 + ローリング方針明記・レシピ 39 個追加 + stage2 の base.list 化・linux-headers レシピ化(/usr 完全 zpkg 管理)・man ページ環境・meson + `upgrade --newuse`・chrony・binpkg リポジトリ対応・slots 共存 — 完走
 - **M22**(2026-11-17): WiFi スタック(wpa_supplicant/iw/libnl)+ D-Bus system bus + HW 情報ツール(lshw/dmidecode/smartmontools)・initscripts r4 — 完走
-- **次**: イメージ再生成/ゲスト起動確認・実機ブート検証(WiFi は kernel の CFG80211/MAC80211 + firmware)・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)
+- **次**: 実機ブート検証(WiFi は kernel の CFG80211/MAC80211 + ドライバ + firmware)・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)
