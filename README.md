@@ -64,5 +64,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M0–M4b**(2026-11-15/16): bootstrap 自動化・zpkg 自家ホスト・QEMU 起動・OpenRC・GRUB イメージ・installer 自己インストール — 完走
 - **M5–M8**(2026-11-16): dhcpcd + SSH・doas デフォルト + sudo は main・installer のユーザー作成と SSH 硬化・常用ツール + seed 方式 — 完走
 - **M9–M12**(2026-11-16/17): zpkg v0.9 → 進化(DB schema 2・world/upgrade・USE・package.use/IUSE・フック・トランザクション) — 完走
-- **M13–M20**(2026-11-17): base.list 一本化 + ローリング方針明記・レシピ 26 個追加 + stage2 の base.list 化・linux-headers レシピ化(/usr 完全 zpkg 管理)・man ページ環境・meson + `upgrade --newuse`・chrony・binpkg リポジトリ対応・**slots 共存**(`name@slot` レコード) — 完走
+- **M13–M21**(2026-11-17): base.list 一本化 + ローリング方針明記・レシピ 39 個追加 + stage2 の base.list 化・linux-headers レシピ化(/usr 完全 zpkg 管理)・man ページ環境・meson + `upgrade --newuse`・chrony・binpkg リポジトリ対応・slots 共存 — 完走
 - **次**: 実機ブート検証・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

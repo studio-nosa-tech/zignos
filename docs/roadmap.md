@@ -38,8 +38,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M18 | chrony(NTP 同期) | 完了(2026-11-17 実走行) | - |
 | M19 | binpkg リポジトリ対応(mkindex + BINREPO) | 完了(2026-11-17 実走行) | - |
 | M20 | slots 共存(name@slot レコード) | 完了(2026-11-17 実走行) | - |
+| M21 | CLI ツール 13 個追加(tree/jq/zip/unzip/…) | 完了(2026-11-17 実走行) | - |
 
-次の候補: 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決。
+次の候補: CLI ツールの継続拡充(aria2・sysstat 系の監視強化・lshw など)/ 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -129,6 +130,19 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M21: CLI ツール 13 個追加(2026-11-17 完走)
+
+- [x] **main/ に 13 レシピ** — `tree 2.2.1` `jq 1.8.2` `zip 3.0` / `unzip 6.0`(Info-ZIP)/ `ncdu 1.22` `socat 1.8.1.3` `lsof 4.99.7` `strace 6.19` `libpcap 1.11.0` / `tcpdump 4.99.7` `dosfstools 4.2`(mkfs.vfat — EFI 準備)/ `pciutils 3.15.0`(pci.ids をレシピ資産として同梱)/ `sysstat 12.7.7`。base.list は据え置き(81)
+- [x] 実走行で修正したもの(古いパッケージの現代環境対策が集中):
+  - **tree**: タグアーカイブの man ページは `doc/tree.1`
+  - **zip 3.0**: `unix/configure` のプローブが現代環境を誤検出し `-DZMEM`(glibc と競合)を注入 → **flags ファイルを事前作成**(unix/configure より新しい mtime にして make に再生成させない)
+  - **unzip 6.0**: `unxcfg.h` の古式 `gmtime()/localtime()` 宣言パッチ + **`linux_noasm`**(linux ターゲットは 32bit CRC asm を x86_64 でアセンブルしてしまう)
+  - **socat**: OpenSSL 4 で `ASN1_OCTET_STRING` 非透明化 → `--disable-openssl`(リレー機能には不要)
+  - **strace**: kernel 7.1 で io_uring 構造体の予約フィールド名が変わった → パッチではなく **`--enable-bundled=yes`**(strace 同梱ヘッダを使う。エラーメッセージ自体が指示してくれた)
+  - pciutils: pci.ids の全ミラーが VM から到達不能だったため、Debian スナップショットを**レシピ資産として同梱**(実機では `update-pciids` で更新)
+- [x] 実走行検証: 13 パッケージ全ビルド・インストール(`zpkg list` 94)。tree/jq/zip/unzip/ncdu/socat/lsof/strace/tcpdump+libpcap/mkfs.vfat/**lspci(pci.ids でデコード表示)**/iostat すべて動作
+- [ ] 次: 実機ブート検証、GUI 調査、binpkg リポジトリの署名(配布開始時)
 
 ## M20: slots 共存(2026-11-17 完走)
 
