@@ -18,15 +18,15 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 
 ## ビルド
 
-build VM(`$LFS` がマウント済み)で:
+build VM(`$ZIGNOS_ROOT` がマウント済み)で:
 
 ```sh
 sudo ./make-stage3.sh
 # 出力: ./zignos-stage3-YYYYMMDD-x86_64.tar.xz と .sha256
-# 任意: LFS=/mnt/lfs OUT=/var/tmp/stage3.tar.xz sudo -E ./make-stage3.sh
+# 任意: ZIGNOS_ROOT=/mnt OUT=/var/tmp/stage3.tar.xz sudo -E ./make-stage3.sh
 ```
 
-`make-stage3.sh` は `$LFS` をコピーし、base.list に無いパッケージ(ツール類)と
+`make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、base.list に無いパッケージ(ツール類)と
 linux/grub を **zpkg remove** で外してから固めます。DB と中身が一致した状態になります。
 
 ## 使い方(Gentoo のインストールに近い流れ)

@@ -98,10 +98,10 @@ Windows:
 # zignos-build リポジトリ内で
 
 # BIOS/レガシー(MBR、1 パーティション)
-sudo LFS=/mnt/lfs OUT=/var/tmp/zignos-bios.img ./make-image.sh
+sudo ZIGNOS_ROOT=/mnt OUT=/var/tmp/zignos-bios.img ./make-image.sh
 
 # UEFI(GPT、100MiB ESP + ext4 root)
-sudo LFS=/mnt/lfs OUT=/var/tmp/zignos-uefi.img UEFI=1 ./make-image.sh
+sudo ZIGNOS_ROOT=/mnt OUT=/var/tmp/zignos-uefi.img UEFI=1 ./make-image.sh
 
 sha256sum /var/tmp/zignos-*.img | tee zignos-images.sha256
 ```

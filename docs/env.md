@@ -80,6 +80,9 @@ qemu-system-x86_64 -m 2G -smp 2 \
 
 build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 
+- **ビルドルートは `/mnt`**(変数 `ZIGNOS_ROOT`)。旧 `$LFS` / `/mnt/lfs` は廃止した。
+  VM では 40GB の loop イメージ `/var/zignos.img` を `/mnt` にマウントしている
+  (再起動後は `sudo mount -o loop /var/zignos.img /mnt`)
 - **`/tmp` は tmpfs**。イメージ(12G)や seed(3〜5GB)は必ず `/var/tmp` 等の実
   ディスクへ。tmpfs が満杯になると展開が静かに壊れる(0 バイトのバイナリが出来る)
 - **`git pull` はリポジトリ所有者(suiren)で実行**する。root で pull すると
@@ -104,10 +107,10 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 - **監視 watcher は常に 1 本まで**。修正のたびに増やすと古いのが残る
 - **chroot 内でカーネルをビルドするときは `/proc` をマウントしておく**。objtool が
   `/proc` を参照するため、無いと `read_stack_limit: fopen failed` で
-  `fs/...` のビルドが落ちる(`mount -t proc proc /mnt/lfs/proc`、
+  `fs/...` のビルドが落ちる(`mount -t proc proc /mnt/proc`、
   `/dev` と `/sys` も同様に)
-- **make-image は `$LFS/dev` をアンマウントしない**(M24 で修正)。`$LFS/dev` が
-  ホスト `/dev` の bind のとき `$LFS/dev/pts` を外すとホストの devpts まで外れ、
+- **make-image は `$ZIGNOS_ROOT/dev` をアンマウントしない**(M24 で修正)。`$ZIGNOS_ROOT/dev` が
+  ホスト `/dev` の bind のとき `$ZIGNOS_ROOT/dev/pts` を外すとホストの devpts まで外れ、
   build VM の sshd が壊れる。tar の exclude で十分
 
 ## クイックスタート(VM 上でシステムを更新する)
@@ -116,8 +119,8 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 # レシピツリーを最新に
 cd ~/zignos/zignos-recipes && git pull
 
-# bootstrap ツリー($LFS)を base.list の最新へ(冪等)
-sudo ./build-system.sh /mnt/lfs
+# bootstrap ツリー($ZIGNOS_ROOT)を base.list の最新へ(冪等)
+sudo ./build-system.sh /mnt
 
 # イメージを作り直して起動テスト
 sudo ./make-image.sh && ./qemu-test.sh check

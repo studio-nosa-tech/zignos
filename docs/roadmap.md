@@ -51,7 +51,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## M25: stage3 tarball(2026-11-17 完走)
 
-- [x] **`make-stage3.sh`** — `$LFS` をコピーし、base.list に無いパッケージ(ツール類)と
+- [x] **`make-stage3.sh`** — `$ZIGNOS_ROOT` をコピーし、base.list に無いパッケージ(ツール類)と
   linux/grub を `zpkg remove` で外して tar.xz に固める。**base.list − linux/grub = 86
   パッケージ / 2.1 GiB**。DB・world と中身が一致する
 - [x] **中身** — glibc/gcc/binutils/bash/coreutils/zpkg/openrc/initscripts/kmod/python3/
@@ -97,7 +97,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ### 実走行で修正したもの(2026-11-15、build VM suiren-zpkg)
 
-- **bootstrap/stage 側**: preflight の `makeinfo` チェック、`$LFS/tmp` 作成、`set -e` 安全化、symlink 冪等化(`ln -sfnv`)、essential files に `tty` 等の標準グループ追加、chroot への `resolv.conf` 提供と busybox のキャッシュシード、stage 再開モード(`all|stage1|stage2`)と vfs 再マウントガード
+- **bootstrap/stage 側**: preflight の `makeinfo` チェック、`$ZIGNOS_ROOT/tmp` 作成、`set -e` 安全化、symlink 冪等化(`ln -sfnv`)、essential files に `tty` 等の標準グループ追加、chroot への `resolv.conf` 提供と busybox のキャッシュシード、stage 再開モード(`all|stage1|stage2`)と vfs 再マウントガード
 - **zpkg コア**: patch/diff sources は展開せず `$ZPKG_SRC` へ配置、`usr/share/info/dir` を所有権対象から除外、**ファイル置換を rename で原子的に**(実行中バイナリの ETXTBSY 回避 — 自家ホストに必須)
 - **レシピ**: glibc install を `-j1`(並列 install レース)、gcc はオプション生成に mawk(gawk 5.4.1 回帰回避)、coreutils の destroot 内 `usr/sbin` 生成、busybox 1.37.0 へ更新 + TC アプレット無効化(kernel 6.8+ で CBQ UAPI 削除)+ バイナリのみインストール(coreutils と `[` 等で衝突)、go に `GOROOT_FINAL`(trimmed バイナリの GOROOT 検出)
 
@@ -150,7 +150,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - GRUB ブート fs: e2fsprogs 1.47+ 既定の `orphan_file`/`metadata_csum_seed` は GRUB 2.14 未対応(mkfs で機能制限)
 - grub-install の loop probing は chroot 環境で誤った UUID を埋め込む → **grub-mkimage による手動 core.img + dd 導入**に変更
 - qemu-test: KERNEL 未指定時は GRUB ブート(直接 kernel ブートも `KERNEL=` で残存)
-- make-image: `$LFS/dev` はホスト `/dev` の bind なので `umount $LFS/dev/pts` がホストの devpts を外すことがある(「sudo: unable to allocate pty」)→ 自己修復ガード(mountpoint チェック + devpts 再マウント)を追加
+- make-image: `$ZIGNOS_ROOT/dev` はホスト `/dev` の bind なので `umount $ZIGNOS_ROOT/dev/pts` がホストの devpts を外すことがある(「sudo: unable to allocate pty」)→ 自己修復ガード(mountpoint チェック + devpts 再マウント)を追加
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
@@ -193,7 +193,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   - GPT の**バックアップテーブル末尾 34 セクター**まで ext4 を広げると
     「bad geometry ... exceeds size of device」→ root パーティションと FS を
     末尾 34 セクター手前で揃える
-  - make-image の `unmount_vfs` が `$LFS/dev`(ホスト /dev の bind)経由で
+  - make-image の `unmount_vfs` が `$ZIGNOS_ROOT/dev`(ホスト /dev の bind)経由で
     **ホストの devpts を外し、build VM の sshd を壊した** → unmount を廃止
     (tar の exclude で十分)
   - TCG で既知の `IO-APIC + timer doesn't work!` パニックが OVMF 起動でも稀に出る
@@ -351,7 +351,7 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 
 ## M15: linux-headers レシピ化(2026-11-17 完走)
 
-- [x] **`core/linux-headers` レシピ** — linux と同じ tarball から `make headers` + `headers_install`。stage0 が `$LFS/usr` へ直コピーしていた kernel headers を同版数(7.1.8)で採用(adopt)
+- [x] **`core/linux-headers` レシピ** — linux と同じ tarball から `make headers` + `headers_install`。stage0 が `$ZIGNOS_ROOT/usr` へ直コピーしていた kernel headers を同版数(7.1.8)で採用(adopt)
 - [x] **glibc の depends に `linux-headers` を追加** — `zpkg depends glibc` は linux-headers を先に返す(新規 bootstrap の順序が依存解決で決まる)
 - [x] 実走行検証(2026-11-17): 1086 ファイルを採用、`zpkg owner /usr/include/linux/version.h` → linux-headers、`zpkg list` 74、イメージ再生成 + `BOOT CHECK PASSED`
 - **これで /usr 配下の全ファイルが zpkg 管理。LFS への依存は cross toolchain の「構築手順」(stage0/1 のスクリプト)だけになった**
@@ -368,14 +368,14 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
   - `bootstrap.sh stage2` 完走: 18 パッケージをビルド・インストール(`zpkg list` 55 → **73**)
   - `zpkg owner /usr/bin/perl /usr/bin/python3 /usr/bin/ninja /usr/bin/msgfmt /usr/bin/makeinfo /usr/bin/find /usr/bin/awk /usr/bin/wget /usr/bin/tmux /usr/bin/rsync` 全部答える
   - `python3 -c "import ssl, ctypes, xml..."` → OpenSSL 4.0.1 で動作、イメージ起動でも tmux/wget/rsync 動作
-  - `build-system.sh /mnt/lfs` → 全 73 skipping(base.list と完全一致)
+  - `build-system.sh /mnt` → 全 73 skipping(base.list と完全一致)
 - [ ] 残: `linux-headers` レシピ化(kernel headers がまだ stage0 直設置)、meson のレシピ化(openrc はキャッシュから meson tarball を直接展開)、man-db/man-pages
 
 ## M13: base.list 一本化 + ローリングリリース方針(2026-11-17)
 
 - [x] **`zignos-build/base.list`** — ベースシステムの唯一の定義(55 パッケージ、カテゴリコメント付き)。sudo は意図的に除外(main/ のみ)
 - [x] **`zignos-build/build-system.sh <root>`** — base.list をルートへ適用。レシピはルート内 `/sources/zignos-recipes` 優先 → 同梱 `/usr/share/zignos/recipes`。`-p` 対応、実行中システム(`build-system.sh /`)は chroot なしで直接 zpkg
-- [x] **実機検証** — bootstrap ツリー(`/mnt/lfs`)に pretend + apply を実行: **全 55 パッケージが skipping** = ツリーが base.list と完全一致
+- [x] **実機検証** — bootstrap ツリー(`/mnt`)に pretend + apply を実行: **全 55 パッケージが skipping** = ツリーが base.list と完全一致
 - [x] **ローリングリリース方針を明文化** — README と design-bootstrap.md:
   - レシピツリーの HEAD が常に現在のリリース(固定版なし)
   - 更新経路: システムは `zpkg upgrade`、ビルドホスト/seed は `build-system.sh`(冪等)

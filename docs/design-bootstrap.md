@@ -41,7 +41,7 @@ ZIGNOS は**ローリングリリース**を狙う。固定版(numbered release)
 ## seed の作り方・使い方
 
 ```sh
-# 既存 ZIGNOS(または $LFS ツリー)から種を作る
+# 既存 ZIGNOS(または $ZIGNOS_ROOT ツリー)から種を作る
 ./make-seed.sh                     # -> zignos-seed-YYYYMMDD-x86_64.tar.gz
 
 # 展開して入る(ディレクトリでも、マウントしたディスクでもよい)

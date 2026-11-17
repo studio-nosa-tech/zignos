@@ -268,7 +268,7 @@ zpkg はカテゴリディレクトリを `ZPKG_REPOS` に指定して使う。�
 
 分担方針: **転送用ツールチェーンの固定手順は bootstrap.sh(zignos-build)が LFS 13.1 に忠実に実行し、最終システムは zpkg レシピで組み立てる**。
 
-- **stage0(host → `$LFS/tools`)**: LFS ch5 相当 — cross binutils/gcc pass1、kernel headers、cross glibc、libstdc++、temp tools。bootstrap.sh に直書きする(一過性の決まりきった手順で、レシピ化する価値が薄い)
+- **stage0(host → `$ZIGNOS_ROOT/tools`)**: LFS ch5 相当 — cross binutils/gcc pass1、kernel headers、cross glibc、libstdc++、temp tools。bootstrap.sh に直書きする(一過性の決まりきった手順で、レシピ化する価値が薄い)
 - **stage1(chroot 準備)**: chroot へ移行、ディレクトリ構造と essential files を作成。ホストビルドの静的 zpkg バイナリ・レシピツリー・Go bootstrap 用の公式バイナリ tarball(`GOROOT_BOOTSTRAP` 用)を chroot に配置
 - **stage2(chroot 内、zpkg が主役)**: linux-headers → glibc → binutils → gcc → make/bash/coreutils/tar/gzip/e2fsprogs/util-linux/… → go(バイナリ Go を bootstrap にソースビルド)→ zpkg を自家ホスト。以降のパッケージは chroot 内の zpkg がレシピから構築する
 - stage レシピ(pass1/pass2)は作らない: cross ビルドは stage0 に閉じ、zpkg のレシピ形式は「最終システムのパッケージ」に専念する(v0 は stage/cross の概念を持たない)
