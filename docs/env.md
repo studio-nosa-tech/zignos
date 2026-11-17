@@ -102,6 +102,13 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
   /dev を壊す(M16 で実害あり)。`zignos-enter.sh` は残存マウントを検出して
   アンマウント/中断するガードを持つ
 - **監視 watcher は常に 1 本まで**。修正のたびに増やすと古いのが残る
+- **chroot 内でカーネルをビルドするときは `/proc` をマウントしておく**。objtool が
+  `/proc` を参照するため、無いと `read_stack_limit: fopen failed` で
+  `fs/...` のビルドが落ちる(`mount -t proc proc /mnt/lfs/proc`、
+  `/dev` と `/sys` も同様に)
+- **make-image は `$LFS/dev` をアンマウントしない**(M24 で修正)。`$LFS/dev` が
+  ホスト `/dev` の bind のとき `$LFS/dev/pts` を外すとホストの devpts まで外れ、
+  build VM の sshd が壊れる。tar の exclude で十分
 
 ## クイックスタート(VM 上でシステムを更新する)
 
