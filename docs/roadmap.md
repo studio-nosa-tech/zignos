@@ -6,11 +6,13 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-17)
 
-- **79 パッケージ**(base.list = `zignos-build/base.list` が唯一の定義)/ 12G ブータブルイメージ
+- **base.list 85 パッケージ**(唯一の定義)/ 12G ブータブルイメージ。レシピツリーは 102 個(core 69 + main 33)
 - 起動: BIOS → GRUB 2.14 → kernel 7.1.8 → OpenRC 0.64.1 → シリアルログイン(shadow)
 - ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
+- 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)。実機では kernel 側の CFG80211/MAC80211 + firmware が別途必要
+- サービス: mdev / dhcpcd / dbus(boot)、console / sshd / chronyd / wpa_supplicant(default)
 - 運用: doas(wheel)/ man / vim / nano / tmux / python3 / perl / git / curl / wget / rsync
-- zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション
+- zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`
 
@@ -39,8 +41,9 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M19 | binpkg リポジトリ対応(mkindex + BINREPO) | 完了(2026-11-17 実走行) | - |
 | M20 | slots 共存(name@slot レコード) | 完了(2026-11-17 実走行) | - |
 | M21 | CLI ツール 13 個追加(tree/jq/zip/unzip/…) | 完了(2026-11-17 実走行) | - |
+| M22 | WiFi スタック(libnl/wpa_supplicant/iw)+ D-Bus + HW 情報ツール | 完了(2026-11-17 実走行) | - |
 
-次の候補: CLI ツールの継続拡充(aria2・sysstat 系の監視強化・lshw など)/ 実機ブート検証(KVM は build VM で不可)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決。
+次の候補: 実機ブート検証(WiFi は CFG80211/MAC80211 + ドライバ + firmware が別途必要)/ GUI 要素の調査 / binpkg リポジトリの署名(配布開始時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
 ## M0: リポジトリ骨格(完了条件)
 
@@ -130,6 +133,30 @@ v0 のコマンド: `zpkg build|install|remove|list|search|depends`
 - **hwclock 解決(2026-11-16)**: `CONFIG_RTC_CLASS` だけでは sysfs エントリしか作られず `/dev/rtc0` が無い → **`CONFIG_RTC_INTF_DEV`** を断片に追加して `Setting system clock ... [ ok ]` を確認
 - **installer の実走行で修正**: `partprobe` は base system に無い(parted 未導入)→ `partx -u` に変更、対象ディスクサイズ不足(4G→8G)、**最小カーネルは `root=UUID=` を解決できない** → PARTUUID に変更(disk-id + パーティション番号は vda/sda の変更に強い)
 - network サービスは未設定で除去済み
+
+## M22: WiFi スタック + D-Bus + HW 情報ツール(2026-11-17 完走)
+
+- [x] **D-Bus 1.16.4(core、meson ビルド)** — system bus のみ(セッションバスは GUI 導入時)。
+  `messagebus` アカウント(uid/gid 25)は initscripts、machine-id は `dbus-uuidgen --ensure`
+  (サービスの `start_pre`)。selinux/apparmor/libaudit/systemd/x11_autolaunch は無効
+- [x] **WiFi userland(main/)** — `libnl 3.12.0`(nl80211 の土台)/ `wpa_supplicant 2.12`
+  (WPA2/WPA3、nl80211 + OpenSSL + D-Bus 制御 IF)/ `iw 6.17`(scan/link)。rfkill は
+  util-linux が `/usr/sbin/rfkill` を提供するため**別パッケージにしない**(ビルド中に
+  「already owned by util-linux」で判明 → レシピ削除)
+- [x] **HW 情報ツール(main/)** — `lshw B.02.20` / `dmidecode 3.7` / `smartmontools 7.5`(smartctl)。
+  実機持ち込み時の型番・メモリスロット・ディスク健全性の確認用
+- [x] **initscripts r4** — messagebus アカウント + `init.d/dbus`(boot runlevel、
+  `start_pre` で uuid 生成と `/run/dbus`)/ `init.d/wpa_supplicant`(default runlevel、
+  `WPA_IFACE` で IF 指定、ctrl_interface は `/run/wpa_supplicant`・group wheel)
+- [x] **base.list 85 パッケージ** — dbus + libnl/wpa_supplicant/iw を追加。
+  カーネル側は CFG80211/MAC80211 + ドライバ + firmware が実機で別途必要(コメントに明記)
+- [x] **dbus ビルドの知見** — 1.16 は autotools を削除済み(meson のみ)。`--runstatedir` は
+  meson に無く、`tests` オプションも無い(`modular_tests`/`asserts`)。`modular_tests` は
+  combo なので **`disabled`**(`false` は不可)
+- [x] 実走行検証(2026-11-17): dbus 1.16.4 + WiFi/HW 7 パッケージをビルド・インストール、
+  `dbus-uuidgen --ensure` が `/var/lib/dbus/machine-id` を生成、`wpa_supplicant v2.12` /
+  `iw 6.17` / `lshw B.02.20` / `dmidecode 3.7` / `smartctl 7.5`、`zpkg list` **101**
+- [ ] 次: イメージ再生成 + ゲスト起動で dbus/wpa_supplicant サービス確認、実機 WiFi 検証
 
 ## M21: CLI ツール 13 個追加(2026-11-17 完走)
 

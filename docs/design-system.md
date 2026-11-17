@@ -47,6 +47,25 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 - **root の SSH ログインは無効**(sshd を `-o PermitRootLogin=no` で起動)。ログインは `zignos-install` が作る一般ユーザー(wheel 所属)で行う。コンソールの root は復旧用に残す
 - ユーザー作成はインストーラの責務: 対話でユーザー名/パスワード、`ZIGNOS_USER`/`ZIGNOS_PASSWORD` で非対話指定。SSH 鍵は実行中 root の `authorized_keys` を引き継ぐ(対話時は貼り付けも可)- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
 
+## D-Bus と WiFi(M22 で確定)
+
+- **D-Bus は system bus のみ**(core/dbus 1.16.4)。セッションバスは GUI を入れるまで作らない。`messagebus` アカウント(uid/gid 25)は initscripts が所有し、machine-id は初回起動時に `dbus-uuidgen --ensure`(initscripts の `init.d/dbus` の `start_pre`)が生成する
+- **サービス構成の原則**: デーモンは initscripts に OpenRC スクリプトを置き、パッケージ側はバイナリと設定だけを出す。runlevel も initscripts が決める
+  | サービス | runlevel | 備考 |
+  |---|---|---|
+  | mdev | sysinit | デバイス管理(design-system の方針どおり) |
+  | dhcpcd | boot | `provide net` |
+  | dbus | boot | `--system --nopidfile`、`after mdev` |
+  | console | default | agetty ttyS0 |
+  | sshd | default | `after dhcpcd`、ed25519 鍵は初回生成 |
+  | chronyd | default | `after dhcpcd`、rtcsync + makestep |
+  | wpa_supplicant | default | `WPA_IFACE`(既定 wlan0)で IF 指定 |
+- **wpa_supplicant 2.12** は nl80211 + libnl + システム OpenSSL でビルドし、D-Bus 制御 IF も有効。`/etc/wpa_supplicant/wpa_supplicant.conf` はモード 600、`ctrl_interface=/run/wpa_supplicant`(group wheel)なので `wpa_cli` で設定できる(`update_config=1` で `save_config` が永続化)
+- **カーネル側の WiFi は未整備**: イメージの断片には CFG80211/MAC80211 とドライバ・firmware を入れていない(実機検証時に追加する)。QEMU のゲストには wlan が無いため、サービスは起動しても「IF 不在」で待機する想定
+- **rfkill は util-linux が提供する** `/usr/sbin/rfkill` を使う(独立レシピはファイル競合になるため持たない)
+- ハードウェア確認用に `lshw` / `dmidecode` / `smartctl` を main/ に用意(ベースには入れない)
+
+
 ## 特権昇格(M7 で確定)
 
 - **デフォルトは doas**(core/doas、OpenDoas 6.8.2)。`/etc/doas.conf` は `permit persist :wheel`。PAM は無いので shadow 認証(`--without-pam`)、persist は `/run/doas` のタイムスタンプ
