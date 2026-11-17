@@ -4,17 +4,22 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 「カーネル抜きの最小ベースシステム」です。展開して chroot し、その中で zpkg を
 使ってカーネルとブートローダーを導入します。
 
-- 含むもの: `zignos-build/base.list` のパッケージから **linux と grub を除いた 86 パッケージ**
-  (glibc / gcc / binutils / bash / coreutils / zpkg / openrc / initscripts / kmod /
-  python3 / perl / openssh / dbus / wpa_supplicant など、ビルド可能なベース一式)
+- 含むもの: `zignos-build/base.list` の**依存クロージャ**から linux と grub を除いた
+  **47 パッケージ**(glibc / gcc / binutils / make / bash / coreutils / tar / gzip / xz /
+  bzip2 / pkgconf / busybox / openrc / initscripts / util-linux / shadow / e2fsprogs /
+  kbd / dosfstools / zpkg / ca-certificates と、その依存・makedepends。
+  meson / ninja / python3 / go など、ソースビルドに必要なものも含む)
 - 含まないもの: カーネル、initramfs、カーネルモジュール、GRUB、ブート設定、
-  ユーザーデータ、キャッシュ、SSH ホスト鍵、machine-id、root パスワード(ロック済み)
+  ユーザーデータ、キャッシュ、SSH ホスト鍵、machine-id、root パスワード(ロック済み)。
+  SSH / DHCP / WiFi / エディタ / man もベースには含まれない(Gentoo 流。chroot 後に
+  `zpkg install` で追加する)
 - 同梱: レシピツリー `/usr/share/zignos/recipes`、`/etc/zignos-stage3`(ビルド情報)、
   空の `/boot`、fstab の雛形
 
-> 2026-11-17 の実測: **2.1 GiB(.tar.xz)/ 86 パッケージ**。
-> chroot 後に `zpkg install linux grub` で 88 パッケージ・`/boot/vmlinuz` +
-> `/boot/initramfs.img`・EFI モジュール 601 個まで確認済み。
+> 2026-11-18 の実測: **966 MiB(.tar.xz)/ 47 パッケージ**(M28 のベース最小化後)。
+> 旧構成(2026-11-17)は 2.1 GiB / 86 パッケージだった。
+> chroot 後に `zpkg install linux grub` でカーネルとブートローダーを導入する
+> (linux の依存である bison/bc/elfutils/kmod/initramfs もこのときソースからビルドされる)。
 
 ## 配布(GitHub Release)
 
@@ -182,7 +187,7 @@ NVRAM への登録(`efibootmgr`)は不要です。Secure Boot は無効にして
 ### 6. 初回起動前の仕上げ
 
 ```sh
-# 一般ユーザー(wheel = doas)
+# 一般ユーザー(wheel 所属。doas は zpkg install doas で追加)
 useradd -m -G wheel -s /bin/bash <user>
 passwd <user>
 install -d -m700 -o <user> -g <user> /home/<user>/.ssh

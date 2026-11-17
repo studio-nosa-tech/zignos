@@ -85,6 +85,9 @@ seed は 3〜5GB あり、`/tmp` が tmpfs だとメモリを食い尽くして�
   避ける)。`zignos-enter.sh` の stale-mount ガードが危険な二重マウントを防ぐ
 - レシピツリー更新後のローリング追従は、システムでは `zpkg upgrade`、
   ビルドホストと seed では `build-system.sh` — 役割はこの2本に整理
+- 2026-11-18(M28)以降、base.list は **Gentoo @system 相当のトップレベルだけ**(32 個)。
+  依存と makedepends は zpkg が自動で解決するため、実際のベースは閉包(**54 個**)に
+  なる。stage3 の allowed セットも `zpkg depends` の閉包から計算する
 
 ## 残っている作業
 

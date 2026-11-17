@@ -45,8 +45,9 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 
 ## ネットワーク・SSH(M5 で確定)
 
-- **DHCP は dhcpcd を直接サービス化**する(`initscripts/init.d/dhcpcd`)。net-scripts を導入していないため stock の `network` サービスは使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`after mdev`、`provide net`
-- **sshd**(`initscripts/init.d/sshd`): `after dhcpcd`、`use net dns logger`。`start_pre` で `/run/sshd` を作り、ed25519 ホスト鍵が無ければ `ssh-keygen` で生成(イメージに鍵を同梱しないので、インストールごとに固有鍵になる)
+- **DHCP は dhcpcd を直接サービス化**する(`initscripts/init.d/dhcpcd`)。**ベースでは自動有効化しない**
+  (M28 以降の最小構成。`zpkg install dhcpcd && rc-update add dhcpcd boot`)。net-scripts を導入していないため stock の `network` サービスは使えない。`supervise-daemon` + `command_args_foreground="-q -B"`、`after mdev`、`provide net`
+- **sshd**(`initscripts/init.d/sshd`, opt-in): `after dhcpcd`、`use net dns logger`。`start_pre` で `/run/sshd` を作り、ed25519 ホスト鍵が無ければ `ssh-keygen` で生成(イメージに鍵を同梱しないので、インストールごとに固有鍵になる)
 - **root の SSH ログインは無効**(sshd を `-o PermitRootLogin=no` で起動)。ログインは `zignos-install` が作る一般ユーザー(wheel 所属)で行う。コンソールの root は復旧用に残す
 - ユーザー作成はインストーラの責務: 対話でユーザー名/パスワード、`ZIGNOS_USER`/`ZIGNOS_PASSWORD` で非対話指定。SSH 鍵は実行中 root の `authorized_keys` を引き継ぐ(対話時は貼り付けも可)- dhcpcd 10 の lease は `/var/lib/dhcpcd/eth0.lease` に**バイナリ形式**で保存される(テキストではない)。動作確認は `/etc/resolv.conf` と実接続で行う
 
@@ -54,16 +55,19 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 
 - **D-Bus は system bus のみ**(core/dbus 1.16.4)。セッションバスは GUI を入れるまで作らない。`messagebus` アカウント(uid/gid 25)は initscripts が所有し、machine-id は初回起動時に `dbus-uuidgen --ensure`(initscripts の `init.d/dbus` の `start_pre`)が生成する。**dbus-daemon は既定で fork するため `--nofork` が必須**(無いと supervise-daemon が親の終了を crash と見なし、再起動のたびにデーモンが増える — M22 の起動試験で 11 個になった)
 - **サービス構成の原則**: デーモンは initscripts に OpenRC スクリプトを置き、パッケージ側はバイナリと設定だけを出す。runlevel も initscripts が決める
+  **M28 以降、runlevel リンクは mdev と console/console-vga だけ**。以下は
+  `zpkg install <pkg>` の後に `rc-update add <service> <runlevel>` で有効化する。
+
   | サービス | runlevel | 備考 |
   |---|---|---|
   | mdev | sysinit | デバイス管理(design-system の方針どおり) |
-  | dhcpcd | boot | `provide net` |
-  | dbus | boot | `--system --nopidfile`、`after mdev` |
+  | dhcpcd | 任意(boot) | `provide net` |
+  | dbus | 任意(boot) | `--system --nopidfile`、`after mdev` |
   | console | default | agetty ttyS0 |
   | console-vga | default | agetty tty1(VT/VGA/simpledrm は汎用カーネルで有効) |
-  | sshd | default | `after dhcpcd`、ed25519 鍵は初回生成 |
-  | chronyd | default | `after dhcpcd`、rtcsync + makestep |
-  | wpa_supplicant | (手動) | `WPA_IFACE`(既定 wlan0)。WiFi 機では `rc-update add wpa_supplicant default` で有効化 |
+  | sshd | 任意(default) | `after dhcpcd`、ed25519 鍵は初回生成 |
+  | chronyd | 任意(default) | `after dhcpcd`、rtcsync + makestep |
+  | wpa_supplicant | 任意(default) | `WPA_IFACE`(既定 wlan0)。WiFi 機では `rc-update add wpa_supplicant default` で有効化 |
 - **mdev は起動時のデバイス走査と MODALIAS ロード**を担当する。devtmpfs がノードを作り、
   `/etc/mdev.conf` の `$MODALIAS=.* ... @/usr/sbin/modprobe -q "$MODALIAS"` を
   `mdev -s` が起動時に適用してモジュールをロードする。サービスは短命な `mdev -s` を
@@ -82,7 +86,8 @@ design-bootstrap.md(seed 方式・ローリング)を参照。
 
 ## 特権昇格(M7 で確定)
 
-- **デフォルトは doas**(core/doas、OpenDoas 6.8.2)。`/etc/doas.conf` は `permit persist :wheel`。PAM は無いので shadow 認証(`--without-pam`)、persist は `/run/doas` のタイムスタンプ
+- **ベースは `su` のみ**(M28 の最小化以降)。doas(core/doas、OpenDoas 6.8.2)は
+  `zpkg install doas` で追加する任意パッケージ。`/etc/doas.conf` は `permit persist :wheel`。PAM は無いので shadow 認証(`--without-pam`)、persist は `/run/doas` のタイムスタンプ
 - **sudo は main/sudo に置く**(1.9.17p2、インストールは任意)。sudo を使いたい層向けで、イメージには含めない。sudoers は `%wheel ALL=(ALL:ALL) ALL`、`env_reset` + `secure_path` + 5 分のタイムスタンプ
 - sudo は **OpenSSL 無し**でビルドする(`--disable-log-client --disable-log-server`)。1.9.17p2 の hostcheck.c が OpenSSL 4 の不透明化した `ASN1_STRING` に非対応のため。TLS/logsrvd を使わない構成では sudo 内蔵 SHA-2 で問題ない
 - **zpkg は setuid/setgid/sticky を保存する**(install 時の明示 chmod + binpkg の tar モード)。`open(2)` は setuid を無視するので、これが無いと昇格ツールが機能しない

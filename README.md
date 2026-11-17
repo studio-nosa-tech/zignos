@@ -6,14 +6,14 @@
 
 ## 現在できること(2026-11-18 時点)
 
-- **89 パッケージのベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 + 常用ツール一式
-  - エディタ: vim / nano / less — シェル環境: bash / coreutils / tmux
-  - ネットワーク: dhcpcd / openssh / curl / wget / rsync / iproute2(`ip` / `ss`)
-  - ドキュメント: man-db + man-pages + groff(`man 2 open` が動く)
-  - スクリプト言語: python3 3.14(ssl/ctypes 対応)/ perl — ビルドツール: gcc / make / cmake / meson / ninja
-- **起動から運用まで**: GRUB → OpenRC → シリアルログイン(shadow)→ dhcpcd → sshd
-  - `zignos-install` で実ディスクへ自己インストール(実走行合格済み)、wheel ユーザー作成 + SSH 鍵配布、root の SSH ログインは無効
-  - 特権昇格は **doas**(`permit persist :wheel`)。sudo は main/ リポジトリに用意(好みで)
+- **54 パッケージ(依存込み)の最小ベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 / OpenRC / zpkg
+  - Gentoo の `@system` 相当。ツールチェーン・起動・ログイン・パッケージ管理だけを入れ、
+    エディタ / SSH / ネットワーククライアント / WiFi / ドキュメントは `zpkg install` で後から
+  - `base.list` のトップレベルは 32 個。依存と makedepends は zpkg が自動で解決する
+- **起動から運用まで**: GRUB(BIOS/UEFI)→ OpenRC → シリアル/VGA ログイン(shadow)
+  - `zignos-install` で実ディスクへ自己インストール(BIOS/UEFI 実走行合格済み)
+  - サービスは opt-in: `zpkg install openssh && rc-update add sshd default` のように自分で有効化
+  - 特権昇格: ベースは `su` のみ。`doas` / `sudo` は main/ から好みで
 - **zpkg**: ソースベース PM。依存解決・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)
 - **レシピツリーの HEAD が常に現在のリリース**。`zpkg upgrade`(システム)と `build-system.sh`(base.list 全量・冪等)で追従する
 
@@ -27,7 +27,7 @@ qemu-system-x86_64 -machine accel=tcg -m 1G \
   -device virtio-net-pci,netdev=net0 -nographic
 
 # コンソールログイン: root / zignos
-# SSH(インストーラが作ったユーザー): ssh -p 2222 <user>@127.0.0.1
+# SSH: zpkg install openssh && rc-update add sshd default (ベースには含まない)
 ```
 
 起動後のパッケージ操作:
@@ -48,7 +48,7 @@ zpkg recover           # 中断されたトランザクションの修復
 |---|---|
 | [zignos](https://github.com/studio-nosa-tech/zignos) | プロジェクトトップ(このリポジトリ): ロードマップ・設計ドキュメント |
 | [zpkg](https://github.com/studio-nosa-tech/zpkg) | パッケージマネージャ本体(Go、単一静的バイナリ) |
-| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 72・`main/` 35・`desktop/`) |
+| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 72・`main/` 37・`desktop/`) |
 | [zignos-build](https://github.com/studio-nosa-tech/zignos-build) | bootstrap・base.list・イメージ/seed 作成・QEMU テストのスクリプト群 |
 
 ## ドキュメント
@@ -74,4 +74,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)。**[ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha) として公開**
   - **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
   - **M27**(2026-11-18): zpkg の出力を emerge 風に。インストール前に対象パッケージと USE フラグの一覧 + Total 件数を表示。`>>> Building` / `>>> Installing (i of n)` / `>>> Installed` / `>>> Skipping` / `>>> Removing`。端末では緑、ログではプレーン — 完走
+  - **M28**(2026-11-18): ベースを最小化(base.list 32 / 依存込み 54、stage3 47)し、サービスは opt-in に。`main/` に efibootmgr 18 + efivar 39 を追加し、UEFI インストーラは efibootmgr があれば NVRAM エントリを登録 — 完走
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)

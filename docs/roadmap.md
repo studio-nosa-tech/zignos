@@ -6,13 +6,13 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-18)
 
-- **base.list 89 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 107 個(core 72 + main 35)
+- **base.list 32 トップレベル = 依存込み 54 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは 109 個(core 72 + main 37)
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → serial/VGA ログイン(shadow)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
-- ネットワーク: dhcpcd(eth0 DHCP)→ sshd(ed25519 ホスト鍵は初回起動生成、root SSH は無効)
-- 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
-- サービス: mdev(hotplug+modprobe)/ dhcpcd / dbus(boot)、console(ttyS0)/ console-vga(tty1)/ sshd / chronyd(default)
-- 運用: doas(wheel)/ man / vim / nano / tmux / python3 / perl / git / curl / wget / rsync
+- ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
+- 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)を main/ から任意インストール。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
+- サービス: ベースが有効化するのは mdev(hotplug+modprobe)/ console(ttyS0)/ console-vga(tty1) のみ。dhcpcd/dbus/sshd/chronyd/wpa_supplicant は入れてから自分で有効化
+- 運用: ベースは toolchain + coreutils + zpkg。エディタ / man / git / curl / wget / doas は main/ から任意インストール
 - zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`
@@ -48,6 +48,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M25 | stage3 tarball(Gentoo 流の chroot ベース) | 完了(2026-11-17 実走行) | - |
 | M26 | fastfetch ブランディング + CMake + zpkg ジャーナル高速化 | 完了(2026-11-18 実走行) | - |
 | M27 | zpkg の emerge 風フェーズ表示(Building/Installing) | 完了(2026-11-18 実走行) | - |
+| M28 | 最小ベース(base.list 32/依存込み 54)+ efibootmgr | 完了(2026-11-18 実走行) | - |
 
 次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -116,6 +117,35 @@ Portage(emerge)風のフェーズ行を入れた。
 - [x] **実走行確認** — chroot で which のソースビルド(Building → Built 3s → Packed →
   Installing → Installed)、tree の binpkg インストール、pretend、remove、NO_COLOR を確認
 - [x] **zpkg レシピ r5** で source snapshot を取り込み
+
+
+## M28: 最小ベース + efibootmgr(2026-11-18 完走)
+
+「base.list に無駄なソフトが多すぎる。Gentoo のように最低限だけ入れ、大半は手動で」
+という方針に合わせてベースを組み直した。
+
+- [x] **base.list を Gentoo の @system 相当へ** — トップレベル 32 個 / 依存込み 54 パッケージ。
+  残したのは toolchain(glibc/gcc/binutils/make/linux-headers)、POSIX ツール
+  (bash/coreutils/sed/grep/gawk/diffutils/findutils/tar/gzip/xz/bzip2/m4/patch/file/pkgconf)、
+  起動とログイン(busybox/openrc/initscripts/util-linux/shadow/e2fsprogs/kbd/linux/grub)、
+  パッケージ管理(zpkg/ca-certificates)、UEFI ESP 用 dosfstools だけ。
+  エディタ・SSH・DHCP・WiFi・D-Bus・chrony・man・git/curl/wget・perl/python/cmake・
+  doas/sudo は main/ からの任意インストール(依存と makedepends は zpkg が自動で解決する)
+- [x] **initscripts r11** — runlevel リンクを mdev / console / console-vga だけに。
+  sshd/dhcpcd/dbus/chronyd の自動有効化をやめ、`zpkg install` 後の `rc-update add` を
+  install.md に記載(サービススクリプト自体は同梱したまま)
+- [x] **make-stage3 の allowed セットを依存クロージャに** — トップレベルのみの base.list でも
+  「ビルド可能な stage3」を維持するため、chroot 内の `zpkg depends` で閉包を計算。
+  linux/grub と、linux 専用の bison/bc/elfutils/kmod/initramfs を除いた **47 パッケージ**
+- [x] **efibootmgr 18 + efivar 39(main/)** — efibootmgr は efivar(libefivar/libefiboot)に依存。
+  efivar 39 は GCC 16 の `-Werror`(discarded-qualifiers)で落ちるため `ERRORS=` で無効化し、
+  既定の lib64 を `LIBDIR=/usr/lib` に。efibootmgr は popt を使わない本体だけをビルドして
+  インストール(efibootdump/eficonman は popt 必須のため入れない)
+- [x] **zignos-install** — 実行中のイメージに efibootmgr があれば UEFI NVRAM エントリを
+  自動作成(無ければ従来どおりリムーバブル `\EFI\BOOT\BOOTX64.EFI` で起動)。SSH の
+  案内は sshd の有無で出し分け
+- [x] **検証(2026-11-18)** — ツリーを 54 パッケージへ剪定 → BIOS/UEFI イメージとも
+  **BOOT CHECK PASSED**(`ZIGNOS-BOOT-OK 7.1.8`)、stage3 は **47 パッケージ**で生成成功
 
 
 ## M0: リポジトリ骨格(完了条件)

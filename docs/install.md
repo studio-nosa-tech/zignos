@@ -181,10 +181,16 @@ ZIGNOS_USER=suiren ZIGNOS_PASSWORD='...' zignos-install --yes /dev/nvme0n1
 
 ```sh
 uname -r                              # 7.1.8
-rc-status                             # dbus/sshd/chronyd/console-vga が started
-ip addr                               # dhcpcd が eth0 に DHCP
+rc-status                             # mdev / console / console-vga が started
 lsmod                                 # モジュールがロードされている
-ssh <user>@<host>                     # root の SSH ログインは無効
+```
+
+ベースシステムは最小構成(Gentoo の @system 相当)なので、SSH や DHCP は入っていません。
+使うものを自分で入れて有効化します:
+
+```sh
+zpkg install openssh && rc-update add sshd default    # root の SSH ログインは無効
+zpkg install dhcpcd  && rc-update add dhcpcd boot
 ```
 
 ## インストール方法 B: イメージを直接ディスクへ書き込む
@@ -256,15 +262,23 @@ blkid /dev/nvme0n1p1
 
 - root の初期パスワードは `zignos`。**最初に `passwd` で変更**してください
 - 通常ユーザーは `zignos-install`(方法 A)が作成します。方法 B では手動作成
-- 特権昇格は doas(`wheel` グループ、`permit persist :wheel`)。sudo は `main/sudo`
+- 特権昇格はベースでは `su` のみ。`doas`(`wheel` グループ、`permit persist :wheel`)や
+  `sudo` は好みで `zpkg install doas` / `zpkg install sudo` としてください
 
 ### ネットワーク
 
-- 有線: dhcpcd が boot runlevel で自動起動(`/etc/resolv.conf` に DNS を書く)
+- 有線: dhcpcd を入れて有効化します(ベースには含まれません)
+
+```sh
+zpkg install dhcpcd
+rc-update add dhcpcd boot
+rc-service dhcpcd start              # /etc/resolv.conf に DNS も書かれる
+```
+
 - WiFi:
 
 ```sh
-zpkg install linux-firmware          # 約 1.0 GiB DL / 2.0 GiB 導入
+zpkg install wpa_supplicant iw linux-firmware   # 約 1.0 GiB DL / 2.0 GiB 導入
 modprobe iwlwifi                     # チップに合わせて ath10k / rtw89 / mt7921e など
 dmesg | tail                         # firmware ロードと wlan の生成を確認
 rc-update add wpa_supplicant default # 初回のみ
@@ -290,6 +304,27 @@ wpa_cli
   hotplug の自動処理には udev が必要です)
 - `iw dev` でインターフェースが見えない場合は `dmesg | grep -i firmware` と
   `lspci -k` を確認してください
+
+### UEFI ブートエントリ(efibootmgr)
+
+UEFI インストールは**リムーバブルパス**(`/EFI/BOOT/BOOTX64.EFI`)に GRUB を置くため、
+NVRAM に何も登録しなくても起動します。`efibootmgr` は main/ にあり、ベースには含みません:
+
+```sh
+zpkg install efibootmgr
+efibootmgr -v                        # 現在のエントリ一覧
+
+# ZIGNOS エントリを追加(ESP が /dev/nvme0n1p1 の場合)
+efibootmgr --create --disk /dev/nvme0n1 --part 1 \
+  --label ZIGNOS --loader '\EFI\BOOT\BOOTX64.EFI'
+
+# 起動順の変更(例: ZIGNOS を最初に)
+efibootmgr -o 0003,0001,0002
+```
+
+- `zignos-install` は、実行中のイメージに `efibootmgr` があれば**自動でエントリを追加**します
+  (無い場合はリムーバブルパスで起動)
+- Secure Boot は無効にしてください(GRUB/カーネルは未署名)
 
 ### 時刻・キーボード
 
