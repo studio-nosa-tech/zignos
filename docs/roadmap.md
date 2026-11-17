@@ -47,6 +47,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M24 | initramfs + UEFI + 汎用カーネル(モジュール/kmod) | 完了(2026-11-17 実走行) | - |
 | M25 | stage3 tarball(Gentoo 流の chroot ベース) | 完了(2026-11-17 実走行) | - |
 | M26 | fastfetch ブランディング + CMake + zpkg ジャーナル高速化 | 完了(2026-11-18 実走行) | - |
+| M27 | zpkg の emerge 風フェーズ表示(Building/Installing) | 完了(2026-11-18 実走行) | - |
 
 次の候補: **実機での BIOS/UEFI 起動と WiFi 検証** / GUI 要素の調査 / binpkg リポジトリの署名・配布(コミュニティ形成時)/ zpkg の `provides`/`conflicts` 解決 / CLI ツールの継続拡充。
 
@@ -91,6 +92,26 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
   方式は O(n²) で、cmake(4381 ファイル)に **13 分**かかっていた。追記専用の
   `journal.log`(1 行 1 イベント、fsync 付き、クラッシュ時は途中行を無視)に変更し **49 秒**へ。
   旧形式のジャーナルも引き続き読める
+
+
+## M27: zpkg の emerge 風フェーズ表示(2026-11-18 完走)
+
+ビルド/インストールが「どのパッケージの何の最中か」分からないという指摘を受け、
+Portage(emerge)風のフェーズ行を入れた。
+
+- [x] **Building** — `>>> Building fastfetch-2.71.0-r2` をビルドスクリプトの前に、
+  `>>> Built ... (66 files) in 1m2s` を後に出す。ビルドスクリプトの出力はそのまま流す
+- [x] **Installing** — `>>> Installing (1 of 2) fastfetch-2.71.0-r2`(実際に処理する
+  パッケージだけを数える)。binpkg から入れるときは `... (binpkg)` を付け、Building は出さない。
+  完了で `>>> Installed ...`
+- [x] **その他の書式統一** — `>>> Skipping foo-1.0 (already installed)`、
+  `>>> Would install/build foo-1.0`(pretend)、`>>> Packed binpkg <path>`、
+  `>>> Removing (1 of 2) foo` / `>>> Removed foo`
+- [x] **色** — stdout が端末のときだけ緑(`NO_COLOR` / `TERM=dumb` で無効)。ログ・パイプは
+  ANSI なし。`elapsed` と `useColor` に回帰テスト
+- [x] **実走行確認** — chroot で which のソースビルド(Building → Built 3s → Packed →
+  Installing → Installed)、tree の binpkg インストール、pretend、remove、NO_COLOR を確認
+- [x] **zpkg レシピ r5** で source snapshot を取り込み
 
 
 ## M0: リポジトリ骨格(完了条件)

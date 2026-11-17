@@ -212,6 +212,30 @@ linux-firmware に実在する空白入りファイル名がきっかけ(M22)。
 
 binpkg のキャッシュ名は `<name>-<version>[-rN][-<opts8>].pkg.tar.gz`。revision や実効オプションが変わると別ファイルになる。
 
+### 出力(emerge 風のフェーズ表示)
+
+ビルドとインストールは `>>>` 付きのフェーズ行で区切る(Portage 風)。ビルドスクリプトの
+出力はそのまま流れるので、どこからどこまでが 1 パッケージなのかが分かる:
+
+```
+>>> Building fastfetch-2.71.0-r2
+...コンパイラ出力...
+>>> Built fastfetch-2.71.0-r2 (66 files) in 1m2s
+>>> Packed binpkg /var/cache/zpkg/binpkgs/fastfetch-2.71.0-r2.pkg.tar.gz
+>>> Installing (1 of 1) fastfetch-2.71.0-r2
+>>> Installed fastfetch-2.71.0-r2
+```
+
+- `(i of n)` はその実行で実際に処理するパッケージ数(インストール済みでスキップする
+  ものは数えない)。依存は自動で先に処理される
+- binpkg キャッシュ/リポジトリから入れるときは `>>> Installing (1 of 1) foo-1.0 (binpkg)`
+  となり、Building は出ない
+- スキップは `>>> Skipping foo-1.0 (already installed)`、pretend は
+  `>>> Would install foo-1.0` / `>>> Would build foo-1.0`
+- `remove` も `>>> Removing (1 of 2) foo` / `>>> Removed foo`
+- 色は stdout が端末のときだけ緑(`NO_COLOR` または `TERM=dumb` で無効)。ログやパイプ
+  では ANSI を出さない
+
 ## トランザクション(Step 5)
 
 install / remove は**ジャーナル付きトランザクション**として動く:

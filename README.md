@@ -73,4 +73,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M24**(2026-11-17): initramfs(busybox + root=UUID)・UEFI(GPT/ESP + BOOTX64.EFI)・汎用カーネル(x86_64_defconfig + モジュール + kmod) — 完走(BIOS/UEFI のイメージ起動・インストーラ e2e 合格)
 - **M25**(2026-11-17): stage3 tarball(base − linux/grub = 86 pkg / 2.1 GiB)。chroot → `zpkg install linux grub` で完成させる Gentoo 流のベース — 完走(chroot + カーネル導入を実走行確認)。**[ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha) として公開**
   - **M26**(2026-11-18): fastfetch 2.71.0 + CMake 4.5.0 を公式レポジトリへ。ネオンオービットロゴを ANSI アート化して同梱(`fastfetch` で ZIGNOS ブランディング)。`/etc/os-release` 追加(initscripts r10)。zpkg の install ジャーナルを追記ログ化し、cmake(4381 ファイル)のインストールが 13 分 → 49 秒 — 完走
+  - **M27**(2026-11-18): zpkg の出力を emerge 風に。`>>> Building` / `>>> Installing (i of n)` / `>>> Installed` / `>>> Skipping` / `>>> Removing`。端末では緑、ログではプレーン — 完走
 - **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)
