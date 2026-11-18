@@ -14,7 +14,7 @@
   - `zignos-install` で実ディスクへ自己インストール(BIOS/UEFI 実走行合格済み)
   - サービスは opt-in: `zpkg install openssh && rc-update add sshd default` のように自分で有効化
   - 特権昇格: ベースは `su` のみ。`doas` / `sudo` は main/ から好みで
-- **zpkg**: ソースベース PM。依存解決(バージョン制約・provides/conflicts・逆依存・USE 制約のバックトラック)・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)・**レシピ同期**(`zpkg sync`、stage3/tarball/URL から原子的に更新)
+- **zpkg**: ソースベース PM。依存解決(バージョン制約・provides/conflicts・逆依存・USE 制約のバックトラック)・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)・**レシピ同期**(`zpkg sync`、stage3/tarball/URL から原子的に更新)・**Ed25519 署名**(index/レシピ manifest)・**bubblewrap ビルド隔離**(ro root / namespace / capability / network)
 - **レシピツリーの HEAD が常に現在のリリース**。`zpkg sync` + `zpkg upgrade`(システム)と `build-system.sh`(base.list 全量・冪等)で追従する
 
 ## すぐ試す(QEMU)
@@ -54,12 +54,13 @@ zpkg recover           # 中断されたトランザクションの修復
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M37 の記録と次の課題
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M38 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(stage3 既定。ディスク準備・chroot・UEFI GRUB/efibootmgr・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball のリファレンス(中身・ビルド・配布・注意点)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
 - [design-pkg.md](docs/design-pkg.md) — zpkg 設計(レシピ形式・DB schema 2・USE・フック・トランザクション・署名)
 - [signing.md](docs/signing.md) — パッケージ署名と検証(Ed25519・trusted key・ロールバック)
+- [sandbox.md](docs/sandbox.md) — ビルド環境の隔離(bubblewrap・ro root・network)
 - [design-system.md](docs/design-system.md) — システム設計(init・コンソール/SSH・特権昇格・カーネル方針)
 - [design-bootstrap.md](docs/design-bootstrap.md) — bootstrap 設計(seed 方式・ローリングリリース・base.list)
 - [env.md](docs/env.md) — 開発環境構築ガイド + ビルド VM の運用メモ
@@ -86,4 +87,6 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M35**(2026-11-19): **`zpkg sync`** を追加。stage3 tarball / レシピ tarball / ディレクトリ / URL からレシピツリーを取得し、`core` / `main` を検証してから原子的に置換(失敗時は旧ツリー維持)。`--from` / `--dest` / `-n`、`ZPKG_RECIPE_URL` / `/etc/zpkg/sync.conf` に対応。テスト・chroot 実走行済み — 検証済み
 - **M36**(2026-11-19): **zpkg の依存解決を刷新**。バージョン制約(`>=foo-1.2` 等)・条件付き依存・USE 制約(`foo[ssl]` / `foo[-ssl]` / `foo[ssl?]`)をパースする `internal/depspec` と、provides / conflicts / インストール済み状態を考慮する決定的バックトラックの `internal/resolve` を追加。`virtual/foo` の provider 選択と world 記録、`zpkg depends -r` の逆依存、`remove` の逆依存ガード(`-f` で強制)、search の provides 対応。SAT solver は将来課題 — 検証済み
 - **M37**(2026-11-19): **パッケージ署名と検証**。Ed25519 の detached signature で binrepo の `index.json`(schema 2: generation / expires / keyid / manifest_sha256)とレシピツリーの `recipes.manifest` を署名。`zpkg key generate/import/list/remove`、`sign` / `verify` / `sign-recipes`、`mkindex --key`、`sync` の署名検証を追加。信頼済み鍵は `/etc/zpkg/trusted.d`、ロールバック対策は `$ZPKG_DB/.security.json`、期限は既定 +90 日。`meta.json` に origin / 署名鍵 / generation を記録。署名なしは既定で拒否し、開発時のみ `--allow-unsigned`。公式鍵は未生成のため現行配布物は未署名 — 検証済み
+- **M38**(2026-11-19): **ビルド環境の隔離**。bubblewrap 0.13.1 を base に追加し、`build` を ro root・work のみ rw・tmpfs マスク・PID/IPC/UTS namespace・capability 制限・環境 allowlist で実行。`SANDBOX=auto/require/off` と `--no-sandbox`、ネットワークは既定許可で `ZPKG_BUILD_NET=0` により `--unshare-net`、レシピの `build_network` で上書き。`zignos-enter.sh` は private mount namespace + root bind mount で stage3 chroot でも bwrap を動かす。build env の fingerprint を記録。`shadow` / `iputils` / `doas` / `eudev` / `openssl` / `linux` を実際にサンドボックス内でビルド — 検証済み
+- **次**: UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・公式署名鍵の運用と binpkg リポジトリの公開・最小依存ビルドルート・resource limit・SAT solver
 - **次**: UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・公式署名鍵の運用と binpkg リポジトリの公開・SAT solver

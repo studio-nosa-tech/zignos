@@ -130,7 +130,7 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
 - **`/mnt` の木は最小ベース**(M33 以降、依存込み 59 パッケージ)。chroot 内に
   vim/git/curl/ssh は無い。ホスト側の git で作業し、必要なら `zpkg install <tool>` で入れる
 - **ホストのディスクを圧迫しない**: `/var/tmp` の 12G イメージを何本も残さない。
-  stage3 の tar.xz は約 1GB(53 パッケージ)。`df -h /` を確認してから作る
+  stage3 の tar.xz は約 1GB(54 パッケージ)。`df -h /` を確認してから作る
 - **zpkg の出力は `>>>` のフェーズ行**(`>>> Building` / `>>> Installing (i of n)` /
   `>>> Installed`)。ログでは ANSI 色を出さない(`NO_COLOR` でも無効化できる)
 
