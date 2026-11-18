@@ -54,8 +54,8 @@ zpkg recover           # 中断されたトランザクションの修復
 ## ドキュメント
 
 - [roadmap.md](docs/roadmap.md) — マイルストーン M0–M33 の記録と次の課題
-- [install.md](docs/install.md) — 実機インストールガイド(SystemRescue・dd・zignos-install・WiFi・カーネル設定)
-- [stage3.md](docs/stage3.md) — stage3 tarball(Gentoo 流: chroot して zpkg でカーネル/GRUB を導入)
+- [install.md](docs/install.md) — 実機インストールガイド(stage3 既定。ディスク準備・chroot・UEFI GRUB/efibootmgr・WiFi・カーネル設定)
+- [stage3.md](docs/stage3.md) — stage3 tarball のリファレンス(中身・ビルド・配布・注意点)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
 - [design-pkg.md](docs/design-pkg.md) — zpkg 設計(レシピ形式・DB schema 2・USE・フック・トランザクション)
 - [design-system.md](docs/design-system.md) — システム設計(init・コンソール/SSH・特権昇格・カーネル方針)
