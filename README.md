@@ -6,10 +6,10 @@
 
 ## 現在できること(2026-11-18 時点)
 
-- **54 パッケージ(依存込み)の最小ベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 / OpenRC / zpkg
+- **55 パッケージ(依存込み)の最小ベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 / OpenRC / zpkg
   - Gentoo の `@system` 相当。ツールチェーン・起動・ログイン・パッケージ管理だけを入れ、
     エディタ / SSH / ネットワーククライアント / WiFi / ドキュメントは `zpkg install` で後から
-  - `base.list` のトップレベルは 32 個。依存と makedepends は zpkg が自動で解決する
+  - `base.list` のトップレベルは 33 個。依存と makedepends は zpkg が自動で解決する
 - **起動から運用まで**: GRUB(BIOS/UEFI)→ OpenRC → シリアル/VGA ログイン(shadow)
   - `zignos-install` で実ディスクへ自己インストール(BIOS/UEFI 実走行合格済み)
   - サービスは opt-in: `zpkg install openssh && rc-update add sshd default` のように自分で有効化
@@ -48,12 +48,12 @@ zpkg recover           # 中断されたトランザクションの修復
 |---|---|
 | [zignos](https://github.com/studio-nosa-tech/zignos) | プロジェクトトップ(このリポジトリ): ロードマップ・設計ドキュメント |
 | [zpkg](https://github.com/studio-nosa-tech/zpkg) | パッケージマネージャ本体(Go、単一静的バイナリ) |
-| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 72・`main/` 63・`desktop/`) |
+| [zignos-recipes](https://github.com/studio-nosa-tech/zignos-recipes) | レシピツリー(`core/` 73・`main/` 82・`desktop/`) |
 | [zignos-build](https://github.com/studio-nosa-tech/zignos-build) | bootstrap・base.list・イメージ/seed 作成・QEMU テストのスクリプト群 |
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M30 の記録と次の課題
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M31 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(SystemRescue・dd・zignos-install・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball(Gentoo 流: chroot して zpkg でカーネル/GRUB を導入)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
@@ -77,4 +77,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M28**(2026-11-18): ベースを最小化(base.list 32 / 依存込み 54、stage3 47)し、サービスは opt-in に。`main/` に efibootmgr 18 + efivar 39 を追加し、UEFI インストーラは efibootmgr があれば NVRAM エントリを登録 — 完走
 - **M29**(2026-11-18): grub に `bios` / `uefi` USE フラグ。選んだプラットフォームだけをビルドし、`uefi` は efibootmgr を条件付き依存で自動導入(未指定は両方)— 完走
 - **M30**(2026-11-18): main/ に CLI ツール 26 個追加(iputils/ethtool/mtr/nmap/whois/iperf、automake/libtool/ccache/sqlite/fzf/lua、7zip/lz4/brotli/pigz/pv/nnn/entr、btop/wireguard-tools/age/restic/zsh/moreutils、xxhash)— 完走
-- **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・binpkg リポジトリの署名(配布開始時)
+- **M31**(2026-11-18): 実用システムツール 20 個追加。tzdata は base、残り 19 個は main(GnuPG 2.5.24 + libgcrypt 等 6 ライブラリ)、cronie、logrotate、nftables、cpio、lm-sensors、screen、gdb、sshfs(+glib/fuse3)。crond / nftables の OpenRC サービスを initscripts r12 に追加。base 33 / 依存込み 55、stage3 48 / 967 MiB — 完走
+- **次**: 実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・binpkg リポジトリの署名(配布開始時)

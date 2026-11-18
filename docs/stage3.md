@@ -5,9 +5,9 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 使ってカーネルとブートローダーを導入します。
 
 - 含むもの: `zignos-build/base.list` の**依存クロージャ**から linux と grub を除いた
-  **47 パッケージ**(glibc / gcc / binutils / make / bash / coreutils / tar / gzip / xz /
+  **48 パッケージ**(glibc / gcc / binutils / make / bash / coreutils / tar / gzip / xz /
   bzip2 / pkgconf / busybox / openrc / initscripts / util-linux / shadow / e2fsprogs /
-  kbd / dosfstools / zpkg / ca-certificates と、その依存・makedepends。
+  kbd / tzdata / dosfstools / zpkg / ca-certificates と、その依存・makedepends。
   meson / ninja / python3 / go など、ソースビルドに必要なものも含む)
 - 含まないもの: カーネル、initramfs、カーネルモジュール、GRUB、ブート設定、
   ユーザーデータ、キャッシュ、SSH ホスト鍵、machine-id、root パスワード(ロック済み)。
@@ -16,7 +16,7 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 - 同梱: レシピツリー `/usr/share/zignos/recipes`、`/etc/zignos-stage3`(ビルド情報)、
   空の `/boot`、fstab の雛形
 
-> 2026-11-18 の実測: **966 MiB(.tar.xz)/ 47 パッケージ**(M28 のベース最小化後)。
+> 2026-11-18 の実測: **967 MiB(.tar.xz)/ 48 パッケージ**(M31 の tzdata 追加後)。
 > 旧構成(2026-11-17)は 2.1 GiB / 86 パッケージだった。
 > chroot 後に `zpkg install linux grub` でカーネルとブートローダーを導入する
 > (linux の依存である bison/bc/elfutils/kmod/initramfs もこのときソースからビルドされる)。
@@ -25,7 +25,7 @@ ZIGNOS の **stage3 tarball** は、Gentoo / Exherbo の stage3 と同じ位置�
 
 - [ZIGNOS-2026.11.17-alpha](https://github.com/studio-nosa-tech/zignos/releases/tag/ZIGNOS-2026.11.17-alpha)
 - **公開済みの tarball は M25 時点(86 パッケージ / 2.1 GiB)のもの**。現在の
-  最小構成(47 パッケージ / 966 MiB)は `make-stage3.sh` で再生成する
+  最小構成(48 パッケージ / 967 MiB)は `make-stage3.sh` で再生成する
 - GitHub の 1 ファイル 2 GiB 制限のため **3 分割**で添付している
   (`zignos-stage3-20261117-x86_64.tar.xz.part-01..03` + `.sha256`)
 
@@ -212,7 +212,7 @@ chroot を抜けて(`exit`)、`umount -R /mnt/zignos` してから再起動し�
 
 | 形態 | 中身 | 用途 |
 |---|---|---|
-| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(47)。カーネルなし | 自分でディスクへ展開し、chroot して zpkg で完成させる(Gentoo 流) |
+| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(48)。カーネルなし | 自分でディスクへ展開し、chroot して zpkg で完成させる(Gentoo 流) |
 | **seed**(`make-seed.sh`) | 実行中のフルシステム | 開発者が既存システムを複製・拡張する |
 | **イメージ**(`make-image.sh`) | 起動可能な完成ディスク像(BIOS/UEFI) | dd してすぐ起動する |
 | **installer**(`zignos-install`) | 実行中システムを別ディスクへコピー | USB から起動して内部ディスクへ導入する |
