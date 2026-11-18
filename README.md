@@ -14,7 +14,7 @@
   - `zignos-install` で実ディスクへ自己インストール(BIOS/UEFI 実走行合格済み)
   - サービスは opt-in: `zpkg install openssh && rc-update add sshd default` のように自分で有効化
   - 特権昇格: ベースは `su` のみ。`doas` / `sudo` は main/ から好みで
-- **zpkg**: ソースベース PM。依存解決・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)・**レシピ同期**(`zpkg sync`、stage3/tarball/URL から原子的に更新)
+- **zpkg**: ソースベース PM。依存解決(バージョン制約・provides/conflicts・逆依存・USE 制約のバックトラック)・sha256 検証・binpkg キャッシュ・`world`/`upgrade`・USE フラグ(条件付き依存)・レシピフック(post_install 等 + ldconfig 自動更新)・**トランザクション**(失敗時ロールバック、クラッシュ復旧は `zpkg recover`)・**レシピ同期**(`zpkg sync`、stage3/tarball/URL から原子的に更新)
 - **レシピツリーの HEAD が常に現在のリリース**。`zpkg sync` + `zpkg upgrade`(システム)と `build-system.sh`(base.list 全量・冪等)で追従する
 
 ## すぐ試す(QEMU)
@@ -54,7 +54,7 @@ zpkg recover           # 中断されたトランザクションの修復
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M35 の記録と次の課題
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M36 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(stage3 既定。ディスク準備・chroot・UEFI GRUB/efibootmgr・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball のリファレンス(中身・ビルド・配布・注意点)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
@@ -83,4 +83,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M33**(2026-11-18): 起動サービス用の基本コマンドを base に追加。`inetutils 2.8`(hostname/ifconfig。ping は iputils と競合するため無効)と `procps 4.0.7`(sysctl/ps/top)。hostname/loopback/sysctl サービスが正常起動。base 36 / 依存込み 59、stage3 53 / 976 MiB。BIOS イメージで **BOOT CHECK PASSED** — 完走
 - **M34**(2026-11-19): **NetworkManager 1.58.1** を main に追加。OpenRC/非 systemd 構成(session tracking・journald・systemd units・polkit・SELinux・audit・ModemManager・PPP・OVS・firewalld・concheck・CLAT を無効)、`nmcli` / `nmtui` と OpenRC サービスを同梱。依存の **libndp 1.9**、nmtui 用の **newt 0.52.25 / slang 2.3.3** も追加。chroot で dbus + NM を起動し `nmcli general/device status` を確認 — 検証済み
 - **M35**(2026-11-19): **`zpkg sync`** を追加。stage3 tarball / レシピ tarball / ディレクトリ / URL からレシピツリーを取得し、`core` / `main` を検証してから原子的に置換(失敗時は旧ツリー維持)。`--from` / `--dest` / `-n`、`ZPKG_RECIPE_URL` / `/etc/zpkg/sync.conf` に対応。テスト・chroot 実走行済み — 検証済み
-- **次**: UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・binpkg リポジトリの署名(配布開始時)
+- **M36**(2026-11-19): **zpkg の依存解決を刷新**。バージョン制約(`>=foo-1.2` 等)・条件付き依存・USE 制約(`foo[ssl]` / `foo[-ssl]` / `foo[ssl?]`)をパースする `internal/depspec` と、provides / conflicts / インストール済み状態を考慮する決定的バックトラックの `internal/resolve` を追加。`virtual/foo` の provider 選択と world 記録、`zpkg depends -r` の逆依存、`remove` の逆依存ガード(`-f` で強制)、search の provides 対応。SAT solver は将来課題 — 検証済み
+- **次**: UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・binpkg リポジトリの署名(配布開始時)・SAT solver
