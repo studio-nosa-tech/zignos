@@ -6,10 +6,10 @@
 
 ## 現在できること(2026-11-18 時点)
 
-- **57 パッケージ(依存込み)の最小ベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 / OpenRC / zpkg
+- **59 パッケージ(依存込み)の最小ベースシステム** — glibc 2.44 / gcc 16.2.0 / linux 7.1.8 / OpenRC / zpkg
   - Gentoo の `@system` 相当。ツールチェーン・起動・ログイン・パッケージ管理だけを入れ、
     エディタ / SSH / ネットワーククライアント / WiFi / ドキュメントは `zpkg install` で後から
-  - `base.list` のトップレベルは 34 個。依存と makedepends は zpkg が自動で解決する
+  - `base.list` のトップレベルは 36 個。依存と makedepends は zpkg が自動で解決する
 - **起動から運用まで**: GRUB(BIOS/UEFI)→ OpenRC → シリアル/VGA ログイン(shadow)
   - `zignos-install` で実ディスクへ自己インストール(BIOS/UEFI 実走行合格済み)
   - サービスは opt-in: `zpkg install openssh && rc-update add sshd default` のように自分で有効化
@@ -53,7 +53,7 @@ zpkg recover           # 中断されたトランザクションの修復
 
 ## ドキュメント
 
-- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M32 の記録と次の課題
+- [roadmap.md](docs/roadmap.md) — マイルストーン M0–M33 の記録と次の課題
 - [install.md](docs/install.md) — 実機インストールガイド(SystemRescue・dd・zignos-install・WiFi・カーネル設定)
 - [stage3.md](docs/stage3.md) — stage3 tarball(Gentoo 流: chroot して zpkg でカーネル/GRUB を導入)
 - [releases/2026.11.17-alpha.md](docs/releases/2026.11.17-alpha.md) — 初回 alpha リリースノート
@@ -79,4 +79,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M30**(2026-11-18): main/ に CLI ツール 26 個追加(iputils/ethtool/mtr/nmap/whois/iperf、automake/libtool/ccache/sqlite/fzf/lua、7zip/lz4/brotli/pigz/pv/nnn/entr、btop/wireguard-tools/age/restic/zsh/moreutils、xxhash)— 完走
 - **M31**(2026-11-18): 実用システムツール 20 個追加。tzdata は base、残り 19 個は main(GnuPG 2.5.24 + libgcrypt 等 6 ライブラリ)、cronie、logrotate、nftables、cpio、lm-sensors、screen、gdb、sshfs(+glib/fuse3)。crond / nftables の OpenRC サービスを initscripts r12 に追加。base 33 / 依存込み 55、stage3 48 / 967 MiB — 完走
 - **M32**(2026-11-18): mdev から **eudev 3.3.0** へ移行。udev サービスを sysinit に追加し、mdev はフォールバックとして残して無効化。eudev は kmod/blkid 連携、hwdb.bin 生成、ネットワーク名はカーネル名のまま(`net.ifnames=0` 相当)。initscripts r14。base 34 / 依存込み 57、stage3 51 / 974 MiB。BIOS イメージで **BOOT CHECK PASSED**、udev 起動とログインを確認 — 完走
+- **M33**(2026-11-18): 起動サービス用の基本コマンドを base に追加。`inetutils 2.8`(hostname/ifconfig。ping は iputils と競合するため無効)と `procps 4.0.7`(sysctl/ps/top)。hostname/loopback/sysctl サービスが正常起動。base 36 / 依存込み 59、stage3 53 / 976 MiB。BIOS イメージで **BOOT CHECK PASSED** — 完走
 - **次**: UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・binpkg リポジトリの署名(配布開始時)

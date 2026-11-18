@@ -31,7 +31,7 @@ ZIGNOS は**ローリングリリース**を狙う。固定版(numbered release)
 | 層 | 対象 | 内容 |
 |---|---|---|
 | **cross bootstrap**(メンテナ専用) | 最初の1台を作る人 | `bootstrap.sh` の stage0/1/2。LFS 13.1 を参考にした cross ツールチェーン → chroot → zpkg による最終システム構築。**seed を作るためだけに存在する** |
-| **stage3**(利用者・開発者) | 2台目以降の実機 | `make-stage3.sh` が **base.list の依存クロージャ − linux/grub**(51 パッケージ)を tar.xz で作る。ディスクへ展開して chroot し、`zpkg install linux grub` で完成させる(Gentoo/Exherbo 流。[stage3.md](stage3.md)) |
+| **stage3**(利用者・開発者) | 2台目以降の実機 | `make-stage3.sh` が **base.list の依存クロージャ − linux/grub**(53 パッケージ)を tar.xz で作る。ディスクへ展開して chroot し、`zpkg install linux grub` で完成させる(Gentoo/Exherbo 流。[stage3.md](stage3.md)) |
 | **seed 方式**(開発者) | 既存システムの複製 | `make-seed.sh` が現在のシステムから tar.gz を作り、展開して `zignos-enter.sh` で入る。以降のパッケージは zpkg が管理する |
 
 利用者も開発者も LFS の手順を知る必要はない。**stage3 が Gentoo の stage3 に相当する
@@ -86,7 +86,7 @@ seed は 3〜5GB あり、`/tmp` が tmpfs だとメモリを食い尽くして�
 - レシピツリー更新後のローリング追従は、システムでは `zpkg upgrade`、
   ビルドホストと seed では `build-system.sh` — 役割はこの2本に整理
 - 2026-11-18(M28)以降、base.list は **Gentoo @system 相当のトップレベルだけ**(32 個)。
-  依存と makedepends は zpkg が自動で解決するため、実際のベースは閉包(**57 個**)に
+  依存と makedepends は zpkg が自動で解決するため、実際のベースは閉包(**59 個**)に
   なる。stage3 の allowed セットも `zpkg depends` の閉包から計算する
 
 ## 残っている作業
