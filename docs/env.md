@@ -127,10 +127,10 @@ build VM(suiren-zpkg)で自動化を回すときの実運用上の注意:
   「not yet valid」)。zpkg の取得は Go の TLS なので、ホストで `curl -k` したソースを
   `$ZIGNOS_ROOT/var/cache/zpkg/<URL の basename>` に置けばキャッシュとして使われる。
   根本対応は VM の NTP 同期(`timedatectl set-ntp true` など)
-- **`/mnt` の木は最小ベース**(M31 以降、依存込み 55 パッケージ)。chroot 内に
+- **`/mnt` の木は最小ベース**(M32 以降、依存込み 57 パッケージ)。chroot 内に
   vim/git/curl/ssh は無い。ホスト側の git で作業し、必要なら `zpkg install <tool>` で入れる
 - **ホストのディスクを圧迫しない**: `/var/tmp` の 12G イメージを何本も残さない。
-  stage3 の tar.xz は約 1GB(48 パッケージ)。`df -h /` を確認してから作る
+  stage3 の tar.xz は約 1GB(51 パッケージ)。`df -h /` を確認してから作る
 - **zpkg の出力は `>>>` のフェーズ行**(`>>> Building` / `>>> Installing (i of n)` /
   `>>> Installed`)。ログでは ANSI 色を出さない(`NO_COLOR` でも無効化できる)
 
