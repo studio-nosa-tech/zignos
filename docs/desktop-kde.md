@@ -25,39 +25,55 @@ QEMU での検証方法を確定させる。**この文書の時点ではレシ�
 - ゲーム向けの高度な GPU 機能、HDR、VRR の作り込み
 - インストーラ/ISO へのデスクトップ同梱(配布物は M46 以降)
 
-## 3. バージョン基準
+## 3. バージョン基準とチャンネル
 
-最初の実装は **LTS 系**で固定する。現行の Plasma 6.8 は魅力的だが、
-Qt 6.11 + KF6 6.30 以上を要求し、Qt 6.11 の公開サポートが短く、
-Wayland 専用(6.8 で X11 セッション廃止)のため、最初のデスクトップとしては
-変更量が大きい。6.6 LTS で基盤を固め、6.8 への移行は後段に回す。
+デスクトップは **stable / testing と unstable でバージョン系列を分ける**。
 
-| コンポーネント | 目標 | 備考 |
+- **stable / testing**: KDE Plasma の **LTS 系(6.6)** を固定する。
+  Qt 6.8 LTS / KF6 6.18 と組み合わせ、長期サポートを優先する。
+- **unstable**: 最新の Plasma(現在 6.8)を追従する。Qt 6.11 / KF6 6.32 など、
+  その時点の最新安定版を使う。
+- `core/` と `main/` は従来どおりチャンネル間で同じ内容を基本とし、
+  デスクトップ関連(`desktop/`)だけを系列ごとに分岐させる。
+
+| コンポーネント | stable / testing(LTS) | unstable(最新追従) |
 |---|---|---|
-| KDE Plasma | **6.6.7 LTS** | 3 年サポート。Wayland セッションを使用 |
-| Qt | **6.8.5 LTS** | 公開版の最新パッチ。6.8 系は LTS |
-| KDE Frameworks | **6.18.0** | Qt 6.8 対応。Plasma 6.6 の要求を満たす |
-| Wayland | 1.25.0 | KWin 6.6 の要求以上 |
-| wayland-protocols | 1.49 | 設計時点の最新 |
-| Mesa | 26.2.7 | 26.3 系は新規開発のため 26.2 安定板 |
-| elogind | 257.16 | KWin の logind 依存を満たす |
-| Linux-PAM | 1.7.3 | CVE-2026-54411 修正版 |
-| polkit | 128 | 2026-10 リリース |
-| PipeWire | 1.6.7 | 音声/画面共有 |
-| WirePlumber | 0.5.19 | PipeWire セッションマネージャ |
-| Plasma Login Manager | 6.6.7 | CVE-2026-25710 修正済み(6.6.3 以降)。SDDM は代替 |
-| NetworkManager | 1.58.1 | 既存レシピを再利用 |
-| カーネル | 既存 7.1.8 系 | DRM/KMS は既存。音声は追加が必要 |
+| KDE Plasma | **6.6.7 LTS** | **6.8.2**(以降は最新安定版) |
+| Qt | **6.8.5 LTS** | **6.11.0**(以降は最新安定版) |
+| KDE Frameworks | **6.18.0** | **6.32.0**(以降は最新安定版) |
+| KDE Gear(アプリ) | **25.04.3** | **26.08.0**(以降は最新安定版) |
+| Wayland | 1.25.0 | KWin 6.8 の要求に追従(1.26 系) |
+| wayland-protocols | 1.49 | 最新安定版 |
+| Mesa | 26.2.7 | 26.3.1(以降は最新安定版) |
+| elogind | 257.16 | 257.16(共有) |
+| Linux-PAM | 1.7.3 | 1.7.3(共有) |
+| polkit | 128 | 128(共有) |
+| PipeWire | 1.6.7 | 1.6.7(共有。必要なら最新へ) |
+| WirePlumber | 0.5.19 | 0.5.19(共有) |
+| Plasma Login Manager | 6.6.7 | 6.8.2(以降は最新安定版) |
+| NetworkManager | 1.58.1 | 1.58.1(共有) |
+| カーネル | 既存 7.1.8 系 | 既存 7.1.8 系(共有) |
+
+KDE Gear には Plasma のような LTS 版が無い。そのため stable / testing では
+**Qt 6.8 LTS / KF6 6.18 でビルドできる最新の Gear(25.04.3)** を固定し、
+unstable は最新の Gear(26.08.0)を追従する。Gear の版はアプリ単位で
+要求が異なるため、実装時に各アプリの `CMakeLists.txt` を確認する。
+
+### チャンネル運用
+
+- **LTS のポイントリリース**(Plasma 6.6.8、Gear 25.04.4 など)は
+  testing → stable の順に適用する。unstable は LTS に戻さない。
+- **最新版**(Plasma 6.8.x、Gear 26.08.x、Qt 6.11.x など)は unstable のみ。
+  新しい LTS 系列(例: Plasma 6.9 LTS)が決まった時点で、stable / testing の
+  系列を切り替える。
+- stable → unstable の切り替えは Qt / KF6 / Plasma / Gear のメジャー更新を
+  伴う。`zpkg upgrade -p` で差分を確認し、`upgrade_warning` と
+  `--allow-downgrade` の扱いを設計する。
+- レシピ数・バージョンはチャンネル間で一致しなくなる。リリースマニフェストの
+  `recipes.per_channel` は将来、チャンネル別の値を持つように拡張する。
 
 > バージョンは設計時点の候補。実装時は各 tarball の `CMakeLists.txt` と
 > KDE のリリースノートで最低要件を再確認し、パッチ版を固定する。
-
-### 6.8 への移行
-
-Plasma 6.8 系へ上げる場合は、Qt 6.11 系・KF6 6.30 以上・Wayland 専用へ
-まとめて移行する。Qt 6.11 は公開サポートが短いため、6.8 移行は
-「Qt 6.8 LTS のサポート終了」または「6.8 の機能が必要になった時点」に行う。
-それまでは 6.6 LTS を維持する。
 
 ## 4. アーキテクチャ
 
@@ -100,7 +116,100 @@ Wayland セッションの前提になる。
 - D-Bus: システムバスは既存。ユーザーセッションは `dbus-run-session` で起動
 - Plasma Login Manager: PAM 認証後に Wayland セッションを開始
 
-## 5. 依存インベントリ
+## 5. メタパッケージ構成
+
+Plasma 本体と KDE アプリを別のメタパッケージに分ける。Arch の
+`plasma-meta` / `kde-applications-meta`、Gentoo の `plasma-meta` /
+`kde-apps-meta` と同じ考え方で、デスクトップ本体とアプリ群を独立して
+インストール・削除できるようにする。
+
+```
+desktop/
+├── plasma-meta/              # Plasma デスクトップ本体
+├── kde-applications/         # KDE Gear アプリのメタパッケージ
+├── plasma-desktop/           # コンポーネント(plasmashell)
+├── plasma-workspace/
+├── kwin/
+├── ...
+└── dolphin/ konsole/ kate/ ...  # アプリ本体
+```
+
+### `plasma-meta`
+
+Plasma セッションを成立させるコンポーネントだけを依存に持つ。
+
+- セッション: `plasma-workspace` / `plasma-desktop` / `plasma-integration`
+- コンポジタ: `kwin` / `kdecoration` / `layer-shell-qt`
+- 画面: `kscreen` / `kscreenlocker` / `plasma5support`
+- 設定: `systemsettings` / `kinfocenter` / `kde-cli-tools` / `kmenuedit`
+- 統合: `kglobalacceld` / `kactivitymanagerd` / `qqc2-desktop-style` /
+  `kpipewire` / `polkit-kde-agent` / `xdg-desktop-portal-kde`
+- 見た目: `breeze` / `breeze-icons`
+- ネットワーク/音声/電源: `plasma-nm` / `plasma-pa` / `powerdevil`
+- ログイン: `plasma-login-manager`
+- ファイル連携: `kio-extras`
+
+`plasma-meta` は **KDE アプリ(Dolphin / Konsole / Kate など)を含めない**。
+アプリは `kde-applications` から別途導入する。
+
+### `kde-applications`
+
+KDE Gear のアプリをまとめるメタパッケージ。Plasma 本体には依存せず、
+Qt6 / KF6 のランタイムライブラリだけを前提に、単体でも使える構成にする。
+
+初版の「essential」セット:
+
+- `dolphin`(ファイルマネージャ)
+- `konsole`(ターミナル)
+- `kate`(エディタ)
+- `ark`(アーカイブ)
+- `gwenview`(画像ビューア)
+- `okular`(ドキュメントビューア)
+- `spectacle`(スクリーンショット)
+- `kcalc`(電卓)
+- `filelight`(ディスク使用量)
+- `kwalletmanager`(KWallet)
+- `kio-extras`(Dolphin のネットワーク/サムネイル連携)
+
+`khelpcenter` は QtWebEngine を要求するため初版の essential には含めない。
+Help Center が必要になった時点で QtWebEngine と一緒に追加する。
+
+将来、Arch と同じように `kde-applications-{utilities,graphics,multimedia,network,office,pim,sdk,games,education}`
+のサブメタへ分割できる。初版は essential だけを `kde-applications` にまとめ、
+フルセットはサブメタ導入後に `kde-applications-full` として提供する。
+
+### メタパッケージの実装
+
+- `build` は `/usr/share/zignos/meta/<name>` に小さなマーカーファイルを置く
+  (destroot が空だと zpkg がエラーになるため)
+- `depends` はコンポーネント名を列挙する。stable / testing と unstable で
+  バージョン系列が違うため、必要なら `>=plasma-workspace-6.6` のような
+  制約をチャンネルごとに付ける
+- `plasma-meta` の `version` は Plasma の版(6.6.7 / 6.8.2)、
+  `kde-applications` の `version` は KDE Gear の版(25.04.3 / 26.08.0)に合わせる
+- メタパッケージ自体は stage3 / 既定イメージに含めない。`desktop/` から
+  ユーザーが選んでインストールする
+
+## 6. チャンネル戦略
+
+```
+stable/desktop    Plasma 6.6 LTS + Gear 25.04.3
+testing/desktop   Plasma 6.6 LTS + Gear 25.04.3(次期 stable の検証)
+unstable/desktop  Plasma 6.8 latest + Gear 26.08 latest
+```
+
+- stable / testing は **LTS 固定**。LTS のポイントリリースだけを
+  testing → stable に昇格する
+- unstable は **最新追従**。Plasma / Qt / KF6 / Gear の最新安定版を入れ、
+  新しい LTS が出るまで stable に戻さない
+- `core/` / `main/` はチャンネル間で同一内容を維持する。Qt / KF6 / Plasma /
+  Gear / Mesa / Wayland などデスクトップ専用の依存は `desktop/` に置く
+- チャンネル切り替えは大規模なアップグレードになる。`zpkg upgrade -p` の
+  差分、`upgrade_warning`、ダウングレード確認を必須にする
+- レシピ数がチャンネルで異なる可能性があるため、リリースマニフェストの
+  `recipes.per_channel` はチャンネル別の値へ拡張する
+
+## 7. 依存インベントリ
 
 すべてを新規にレシピ化する。再利用できる既存パッケージは末尾にまとめる。
 件数は設計時点の概算で、実装時に分割・統合する。
@@ -135,7 +244,7 @@ Wayland セッションの前提になる。
 - 日本語デスクトップのため **Noto CJK は必須**
 - `hicolor-icon-theme` と Breeze アイコンは Plasma 側で導入
 
-### L3: Qt 6.8 LTS(約 12)
+### L3: Qt(stable/testing 6.8 LTS / unstable 6.11)(約 12)
 
 `icu` / `qtbase` / `qtdeclarative` / `qtsvg` / `qtwayland` /
 `qtshadertools` / `qt5compat` / `qttools` / `qtimageformats` /
@@ -143,12 +252,14 @@ Wayland セッションの前提になる。
 
 - `qtbase` は Wayland クライアント、OpenGL、fontconfig、DBus を有効化
 - X11 は初版では無効(`-no-xcb`)。XWayland 導入時に再有効化を検討
-- Qt 6.8 と既存 OpenSSL 4.0.1 の互換性は実装時に configure で確認する
+- Qt 6.8 / 6.11 と既存 OpenSSL 4.0.1 の互換性は実装時に configure で確認する
+- unstable は Qt 6.11 系を使い、stable/testing は Qt 6.8 LTS を固定する
 - QtWebEngine は入れない(Help Center などの一部機能は後回し)
 
-### L4: KDE Frameworks 6.18(約 40)
+### L4: KDE Frameworks(stable/testing 6.18 / unstable 6.32)(約 40)
 
-ECM と Tier 1〜3 のサブセット。Plasma 6.6 が必要とするものに絞る。
+ECM と Tier 1〜3 のサブセット。stable/testing は KF6 6.18、unstable は
+最新の KF6 を使う。Plasma 6.6 が必要とするものを基準に絞る。
 
 - Tier 1: `KCoreAddons` `KConfig` `KI18n` `KDBusAddons` `KWidgetsAddons`
   `KWindowSystem` `KItemViews` `KCompletion` `KCodecs` `KArchive`
@@ -159,10 +270,11 @@ ECM と Tier 1〜3 のサブセット。Plasma 6.6 が必要とするものに�
   `KIO` `KTextWidgets` `KXmlGui` `KBookmarks` `KCMUtils` `KPackage`
   `KDeclarative` `KNewStuff` `KStatusNotifierItem` `KNotifyConfig`
   `KRunner` `KItemModels` `KCrash` `KPeople` `KPrison` `ThreadWeaver`
+  `KTextEditor` `KFileMetaData` `KExiv2`
 - 追加: `Kirigami` `KirigamiAddons` `KDocTools`(任意) `Sonnet`(任意)
 - `KIO` のビルドには多くの Tier 1/2 が必要。ビルド順は依存で自動化する
 
-### L5: Plasma 6.6(約 28)
+### L5: Plasma(stable/testing 6.6 LTS / unstable 6.8)(約 28)
 
 `libplasma` / `plasma-activities` / `plasma-activities-stats` /
 `plasma-wayland-protocols` / `kdecoration` / `kscreen` / `kscreenlocker` /
@@ -173,6 +285,7 @@ ECM と Tier 1〜3 のサブセット。Plasma 6.6 が必要とするものに�
 `kactivitymanagerd` / `plasma-nm` / `plasma-pa` / `powerdevil` /
 `polkit-kde-agent` / `xdg-desktop-portal-kde`
 
+- stable/testing は Plasma 6.6 LTS、unstable は Plasma 6.8 系を使う
 - `kwin` は Wayland バックエンドを有効化。初版は `KWIN_BUILD_X11=OFF`
 - `kscreenlocker` は PAM を使用する
 - `plasma-nm` は既存 NetworkManager と `NetworkManagerQt` を使用
@@ -182,7 +295,8 @@ ECM と Tier 1〜3 のサブセット。Plasma 6.6 が必要とするものに�
 
 `alsa-lib` / `alsa-ucm-conf` / `pipewire` / `wireplumber` /
 `pulseaudio`(libpulse)/ `pulseaudio-qt` / `libcanberra` /
-`bluez` / `bluez-qt` / `power-profiles-daemon`
+`bluez` / `bluez-qt` / `power-profiles-daemon` /
+`libarchive` / `poppler` / `exiv2`(KDE アプリ個別依存)
 
 - カーネルに `CONFIG_SND*` が無いため、先にカーネル設定を追加する
 - PipeWire の PulseAudio 互換サーバーを使い、`plasma-pa` から制御する
@@ -204,7 +318,7 @@ ECM と Tier 1〜3 のサブセット。Plasma 6.6 が必要とするものに�
 `libcap` / `util-linux` / `eudev` / `NetworkManager` / `linux-firmware` /
 `libffi` / `readline` / `python3`(ビルド補助)/ `perl`(ビルド補助)
 
-## 6. OpenRC との統合
+## 8. OpenRC との統合
 
 ### サービス順序
 
@@ -250,7 +364,7 @@ dbus-run-session startplasma-wayland
 - `XDG_SESSION_TYPE=wayland`、`XDG_CURRENT_DESKTOP=KDE` を設定
 - PLM 経由の場合はセッション種別 `plasma` を `/usr/share/wayland-sessions/` に置く
 
-## 7. ビルド戦略
+## 9. ビルド戦略
 
 - すべて `desktop/` に配置。`core` / `main` の CLI ツリーは変更しない
 - 依存順は zpkg の `depends` / `makedepends` に任せる。Qt/KF/Plasma の
@@ -266,9 +380,9 @@ dbus-run-session startplasma-wayland
   ディスク拡張(200G 目安)を行う
 - 想定ビルド時間: 8–15 時間、必要ディスク: 20–30GB
 
-## 8. QEMU での PoC 計画
+## 10. QEMU での PoC 計画
 
-### 8.1 環境調査(2026-11-19 時点)
+### 10.1 環境調査(2026-11-19 時点)
 
 - QEMU 10.0.13(Debian)
 - `virtio-vga-gl` / `virtio-gpu-gl-pci` / `virtio-keyboard-pci` /
@@ -277,14 +391,14 @@ dbus-run-session startplasma-wayland
 - ホストの EGL は GBM/surfaceless で llvmpipe(Mesa 25.0.7)が動作
 - Wayland/X11 の EGL プラットフォームはホストに表示環境が無いため未確認
 
-### 8.2 Nested smoke test
+### 10.2 Nested smoke test
 
 まず DRM/elogind を挟まず、ホストの Wayland コンポジタ上で KWin を
 nested 起動し、Plasma の UI だけを確認する。KWin の virtual/nested
 バックエンド、または PoC 用の headless Weston を使う。目的は
 「Qt/KF/Plasma のビルドが揃っているか」の早期確認で、seat 管理は対象外。
 
-### 8.3 DRM/seat test
+### 10.3 DRM/seat test
 
 QEMU で virtio-gpu と入力デバイスを追加し、elogind の PAM セッションから
 Plasma を起動する。
@@ -305,7 +419,7 @@ qemu-system-x86_64 \
 - ゲストでは PLM または PAM 対応ログインから
   `dbus-run-session startplasma-wayland` を実行する
 
-### 8.4 確認方法
+### 10.4 確認方法
 
 - QMP `screendump` で PPM を取得し PNG に変換して目視確認
 - QMP `input-send-event` でキーボード/ポインタを送る
@@ -313,7 +427,7 @@ qemu-system-x86_64 \
 - KWin/Plasma のログに DRM/seat/logind エラーが無いこと
 - `plasmashell`、`kwin_wayland`、`kded6` のプロセスが生存していること
 
-### 8.5 完了条件
+### 10.5 完了条件
 
 - パネルとデスクトップが表示される
 - ターミナル(Konsole)が起動する
@@ -321,20 +435,20 @@ qemu-system-x86_64 \
 - ログアウト/再起動が動作する
 - 再ログインでセッションが壊れない
 
-## 9. フェーズ計画
+## 11. フェーズ計画
 
 | # | 内容 | 完了条件 |
 |---|---|---|
-| M42 | 設計調査(本ドキュメント) | バージョン・依存・PoC 手順の確定 |
-| M43 | 基盤(PAM/elogind/polkit/Wayland/Mesa/フォント/Qt6) | Qt6 QML サンプルが headless で起動。DRM/seat の単体確認 |
-| M44 | KF6 + KWin + Plasma 最小 | QEMU で `startplasma-wayland` が起動し、パネル/デスクトップを確認 |
-| M45 | フル Plasma(PLM/音声/NM/電源/設定) | ログイン → 設定/ネットワーク/音声/ログアウトが動作 |
-| M46 | 配布物(イメージ/ISO/実機/6.8 移行) | 実機 GPU で起動、配布イメージに同梱 |
+| M42 | 設計調査(本ドキュメント) | バージョン・依存・メタ分離・チャンネル方針・PoC 手順の確定 |
+| M43 | 基盤(PAM/elogind/polkit/Wayland/Mesa/フォント/Qt6)+ メタレシピの骨格 | Qt6 QML サンプルが headless で起動。DRM/seat の単体確認 |
+| M44 | KF6 + KWin + Plasma 最小 + `plasma-meta` | QEMU で `startplasma-wayland` が起動し、パネル/デスクトップを確認 |
+| M45 | フル Plasma(PLM/音声/NM/電源/設定)+ `kde-applications` | ログイン → 設定/ネットワーク/音声/アプリ/ログアウトが動作 |
+| M46 | 配布物(イメージ/ISO/実機/LTS 移行) | 実機 GPU で起動、stable/testing の LTS と unstable の最新系を配布 |
 
 M43 以降は依存が多く、1 フェーズで完結しない可能性がある。各フェーズで
 「動く最小構成」を積み上げ、動かないパッケージは次フェーズへ送る。
 
-## 10. リスク
+## 12. リスク
 
 | リスク | 影響 | 対策 |
 |---|---|---|
@@ -346,14 +460,18 @@ M43 以降は依存が多く、1 フェーズで完結しない可能性があ�
 | PLM の CVE | ローカル権限昇格 | 6.6.3 以降を固定。問題時は SDDM |
 | KWin の logind 依存 | Wayland セッションが起動しない | elogind を必須にし、seatd を併用しない |
 | KF/Plasma/Qt の版ずれ | ビルド/実行時破損 | バージョン表を固定し、依存で順序を強制 |
+| stable/testing と unstable のレシピ分岐 | チャンネル切替時の大規模更新・保守二重化 | desktop のみ分岐し、core/main は共有。LTS と最新の差分を文書化 |
+| KDE Gear の LTS が無い | stable のアプリが古くなる | Qt 6.8 で動く最新(25.04.3)を固定し、次期 LTS で更新 |
 | Plasma 6.8 の Wayland 専用化 | 将来の移行で X11 が消える | 6.6 LTS の間に Wayland を完成させる |
 | 再現性の低下 | ビルド差 | CMake の埋め込みパス/時刻を調査し、後段で対応 |
 
-## 11. 未決事項
+## 13. 未決事項
 
-- Plasma 6.6 LTS を採用してよいか(6.8 現行版を先に試す選択肢もある)
 - PAM を最初から `core` に置くか、PoC では `desktop` に限定するか
 - PLM を最初から使うか、コンソール起動で検証してから追加するか
 - XWayland を初版に含めるか、Wayland ネイティブのみで始めるか
 - 音声を libpulse 経由にするか、PipeWire の PulseAudio 互換のみで始めるか
+- `kde-applications` の essential セットに何を含めるか(フルセットはサブメタへ)
+- stable/testing の Gear を 25.04.3 で固定してよいか(25.08 以降は Qt 6.9 要求)
+- unstable の KDE 最新版をどのタイミングで取り込むか(Plasma 6.8 → 6.9)
 - デスクトップ入りイメージを既存イメージと分けるか、別 ISO にするか
