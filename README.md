@@ -66,6 +66,7 @@ zpkg recover           # 中断されたトランザクションの修復
 - [sandbox.md](docs/sandbox.md) — ビルド環境の隔離(bubblewrap・ro root・network)
 - [reproducibility.md](docs/reproducibility.md) — 再現可能なビルド(SOURCE_DATE_EPOCH・ログ・provenance・SBOM)
 - [channels.md](docs/channels.md) — リリースチャンネル(stable/testing/unstable)と upgrade の安全性
+- [desktop-kde.md](docs/desktop-kde.md) — KDE Plasma 6 (Wayland) デスクトップの設計調査(PoC 計画)
 - [design-system.md](docs/design-system.md) — システム設計(init・コンソール/SSH・特権昇格・カーネル方針)
 - [design-bootstrap.md](docs/design-bootstrap.md) — bootstrap 設計(seed 方式・ローリングリリース・base.list)
 - [env.md](docs/env.md) — 開発環境構築ガイド + ビルド VM の運用メモ
@@ -96,4 +97,5 @@ zpkg recover           # 中断されたトランザクションの修復
 - **M39**(2026-11-19): **再現可能なビルド**。`SOURCE_DATE_EPOCH`(既定 2000-01-01)・KBUILD 変数・`PYTHONHASHSEED=0`・`umask 022` を build に渡し、binpkg の tar/gzip mtime を固定。work dir をパッケージ単位にし、`--clean` と `--repro-check`(2 回ビルドの manifest 比較)を追加。ビルドログを既定で `$ZPKG_CACHE/logs/` に保存。`provenance.json`(recipe digest / sources / toolchain / 全 build 環境 / artifact hash / log hash)と SPDX 2.3 SBOM(per-package + system)を生成し、`zpkg provenance` / `sbom` / `log` で参照できる。`core/zpkg` は `-trimpath`、initramfs は決定的に生成。zpkg r11 / stage3 r11(54 パッケージ / 977 MiB)— 検証済み
 - **M40**(2026-11-19): **リリースチャンネルと安全な upgrade**。レシピツリーを `stable` / `testing` / `unstable` に再構成し、`make.conf` の `CHANNEL=` と `zpkg channel` で選択。`zpkg upgrade` は変更一覧・依存差分・孤立パッケージ・破壊的変更の警告を表示し、全パッケージのビルド成功後にインストール、完了後に整合性チェックを行う。ダウングレードは `--allow-downgrade` と確認、孤立は `--prune`。stage3/イメージは stable のみ同梱し、testing/unstable は `zpkg sync` で追加。zpkg 0.2.0 / stage3 r12(54 パッケージ / 977 MiB)— 検証済み
 - **M41**(2026-11-19): **リリース情報の一元管理**。ビルドごとに `release.json` を生成し、stage3 の SHA-256・54 パッケージの一覧とバージョン・zpkg / kernel / GRUB・ベース closure・レシピ数・ビルド日・ソースコミット・起動検証・配布物を記録。`release.json` / `make-stage3.sh` の配布物自動生成・`qemu-test.sh` の起動結果記録・サイトの単一データ参照を追加。リリース名 2026.11.19-alpha / initscripts r15 — 検証済み
-- **次**: リリースマニフェストの CI 連携・ UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・GUI 要素の調査・ストレージ系(LUKS/LVM/XFS/Btrfs)・公式署名鍵の運用と binpkg リポジトリの公開・最小依存ビルドルート・完全な固定ビルドルート・resource limit・SAT solver・upgrade のセット全体ロールバック・チャンネル単位 sync
+- **M42**(2026-11-19): **KDE Plasma 6 (Wayland) デスクトップ設計**。Plasma 6.6 LTS / Qt 6.8 LTS / KF6 6.18 を基盤に、elogind + PAM + polkit、Wayland、Mesa、PipeWire、Plasma Login Manager の依存インベントリとフェーズ計画を策定。KWin 6 は logind API 依存で seatd 非対応、PAM がベースに無いこと、カーネル音声設定が無いこと、ビルド VM の容量不足を設計上の課題として記録 — 設計中
+- **次**: KDE Plasma 6 基盤(M43: PAM/elogind/Wayland/Mesa/Qt6)・リリースマニフェストの CI 連携・UEFI での eudev 起動確認・実機ブート検証(BIOS/UEFI)・WiFi の実機確認・ストレージ系(LUKS/LVM/XFS/Btrfs)・公式署名鍵の運用と binpkg リポジトリの公開・最小依存ビルドルート・完全な固定ビルドルート・resource limit・SAT solver・upgrade のセット全体ロールバック・チャンネル単位 sync
