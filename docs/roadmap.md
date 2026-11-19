@@ -9,8 +9,8 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 
 ## 現在のシステム(2026-11-19)
 
-- **GUI: 設計中** — KDE Plasma 6 (Wayland)。`desktop/` はまだ 0 パッケージ。`plasma-meta`(Plasma 本体)と `kde-applications`(KDE アプリ)に分離し、stable は Linux/KDE LTS、testing は最新安定版、unstable はさらに挑戦的な版を追従する。M43 以降で基盤から実装する(設計: `docs/desktop-kde.md`)
-- **base.list 37 トップレベル = 依存込み 64 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは各チャンネル 162 個(core 76 + main 86)× 3 = 486
+- **GUI: 基盤実装中** — KDE Plasma 6 (Wayland)。`desktop/` は M43 基盤 6 パッケージ(PAM / elogind / polkit / duktape / Jinja2)。`plasma-meta`(Plasma 本体)と `kde-applications`(KDE アプリ)に分離し、stable は Linux/KDE LTS、testing は最新安定版、unstable はさらに挑戦的な版を追従する。M43 で基盤から実装中(設計: `docs/desktop-kde.md`)
+- **base.list 37 トップレベル = 依存込み 64 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは各チャンネル 168 個(core 76 + main 86 + desktop 6)× 3 = 504(M43 開発中)
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → eudev 3.3.0 → serial/VGA ログイン(shadow)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
@@ -68,6 +68,7 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M40 | リリースチャンネルと安全な upgrade(zpkg 0.2.0) | 完了(2026-11-19 実走行) | - |
 | M41 | リリース情報の一元管理(release.json / 配布物の自動生成) | 完了(2026-11-19 実走行) | - |
 | M42 | KDE Plasma 6 (Wayland) 設計(plasma-meta/kde-applications 分離・3段階チャンネル) | 設計完了(2026-11-19) | - |
+| M43 | デスクトップ基盤(PAM / elogind / Wayland / Mesa / フォント / Qt6) | 進行中(2026-11-19) | - |
 
 次の候補: **KDE Plasma 6 (Wayland) 基盤(M43: PAM/elogind/Wayland/Mesa/Qt6)** / UEFI での起動確認と実機検証 / リリースマニフェストの CI 連携 / ストレージ系(LUKS/LVM/XFS/Btrfs) / 公式署名鍵の運用と binpkg リポジトリの公開 / 最小依存ビルドルート / resource limit / SAT solver(複数バージョン・スロットを含む完全解)。
 
@@ -219,7 +220,14 @@ Portage(emerge)風のフェーズ行を入れた。
   ホスト EGL は GBM/surfaceless の llvmpipe で動作
 - [x] **容量の課題** — build VM の root 98G が 100%(空き 896M)、`/var/tmp` 36G、
   `/mnt` 空き 12G。M43 着手前に古い成果物の整理か 200G への拡張が必要
-- [ ] **M43: 基盤** — PAM / elogind / polkit / Wayland / Mesa / フォント / Qt6 + `plasma-meta` / `kde-applications` のメタレシピ骨格
+- [x] **M43-1: セッション基盤** — `linux-pam 1.7.3`、`elogind 257.16`、
+  `polkit 128`、`duktape 2.7.0`、`python-jinja2 3.1.6` / `python-markupsafe 3.0.3`
+  を `desktop/` に追加。`initscripts` r17 に elogind/polkit の OpenRC サービスと
+  polkitd アカウントを追加。VM の chroot でビルド・インストールし、
+  `elogind` の起動、`loginctl show-seat seat0`、polkitd の D-Bus 登録を確認
+- [ ] **M43-2: グラフィックス基盤** — Wayland / libinput / libdrm / Mesa /
+  フォント / Qt6
+- [ ] **M43-3: メタレシピ骨格** — `plasma-meta` / `kde-applications`
 - [ ] **M44: KF6 + KWin + Plasma 最小** — QEMU で `startplasma-wayland` を確認
 - [ ] **M45: フル Plasma** — PLM / 音声 / NetworkManager / 電源 / 設定
 - [ ] **M46: 配布物** — デスクトップ入りイメージ/ISO、実機 GPU、次期 LTS 移行
