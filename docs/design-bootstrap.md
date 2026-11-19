@@ -8,19 +8,26 @@ ZIGNOS は当初 LFS 13.1-systemd の手順をなぞる cross bootstrap で生�
 
 ZIGNOS は**ローリングリリース**を狙う。固定版(numbered release)は作らない。
 
-- **レシピツリー(zignos-recipes)の HEAD が常に「現在のリリース」**。パッケージの
-  version 更新と recipe revision(`-rN`)の増加がそのままリリースになる
+- **レシピツリー(zignos-recipes)の各チャンネルの HEAD が「現在のリリース」**。
+  パッケージの version 更新と recipe revision(`-rN`)の増加がそのままリリースになる
+- **チャンネル**: `stable`(既定・stage3/イメージ同梱)/ `testing`(次期 stable の
+  検証)/ `unstable`(開発中)。`/etc/zpkg/make.conf` の `CHANNEL=` で選ぶ。
+  変更は unstable → testing → stable の順に昇格させる。詳細は
+  [channels.md](channels.md)
 - revision は binpkg のキャッシュキーに含まれるので、同じ版数の再ビルド(パッチ
   当て・フラグ変更)も配信できる
 - **更新経路は2つ**:
-  - インストール済みシステム: `zpkg upgrade`(world が対象。DB schema 2 の
-    version 比較で新しければ入れ直す)
+  - インストール済みシステム: `zpkg upgrade`(world が対象)。変更一覧・依存差分・
+    破壊的変更の警告を表示し、全ビルド成功後にインストールする。ダウングレードは
+    `--allow-downgrade` と確認、孤立依存は `--prune`、完了後に整合性チェック
   - ビルドホスト・seed・レスキュー: `build-system.sh <root>` — **base.list** を
-    全量適用する。zpkg は導入済みをスキップするので冪等で、何度でも走らせてよい
+    全量適用する。`CHANNEL` でチャンネルを選ぶ。zpkg は導入済みをスキップするので
+    冪等で、何度でも走らせてよい
 - **運用ルール: レシピの内容(パッチ・configure フラグ・同梱ファイル)を変えたら
   revision(`-rN`)を上げる。** binpkg のキャッシュキーに revision が含まれるので
   古いビルドが再利用されず、`upgrade` が確実に新しい内容を配信する
-  (実証: M16 の man-pages crypt 競合修正)
+  (実証: M16 の man-pages crypt 競合修正)。同じ version+revision のまま
+  チャンネル間で内容だけ変えるとキャッシュが衝突するため、これも禁止
 - **スナップショット**: レシピツリーの git タグが「その時点のリリース状態」。
   seed tarball(`make-seed.sh`)はスナップショットのバイナリ配布形態
 - `base.list`(zignos-build)が「ベースシステムとは何か」の唯一の定義。

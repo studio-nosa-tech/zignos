@@ -64,6 +64,12 @@ zpkg sign-recipes --key ~/zignos-signing.key \
 ステージングツリーの署名・全ファイル・manifest にない余計なファイルを検証してから
 置換する。ディレクトリ / レシピ tarball / stage3 tarball のどれでも同じ検証になる。
 
+チャンネルツリー(`stable/` / `testing/` / `unstable/`)では、**ツリー全体**を
+1つの `recipes.manifest` で署名する。配布用レシピ tarball は全チャンネルを
+含むため、1回の sync で全チャンネルが検証される。stage3 は stable サブツリー
+だけを同梱するため、そのサブツリー単体には manifest がなく、現行どおり
+未署名として扱われる。
+
 ## ロールバックと期限
 
 最後に受理した generation と SHA-256 は `$ZPKG_DB/.security.json` に保存される。
