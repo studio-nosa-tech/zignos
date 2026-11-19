@@ -108,8 +108,9 @@ sha256sum /var/tmp/zignos-stage3.tar.xz > /var/tmp/zignos-stage3.tar.xz.sha256
 sha256sum --check zignos-stage3.tar.xz.sha256
 ```
 
-> 2026-11-19 時点の stage3 は **54 パッケージ / 約 977 MiB** です。
+> 現行は **2026.11.19-alpha**(stage3 r12)で、**54 パッケージ / 約 977 MiB** です。
 > root はロック済み、SSH ホスト鍵・machine-id・ユーザーは含みません。
+> ファイル名・SHA-256 はサイトの `/releases.json` と「現在のリリース」ページにまとまっています。
 
 ---
 

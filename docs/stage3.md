@@ -1,5 +1,7 @@
 # ZIGNOS stage3 tarball リファレンス
 
+現行リリースは **2026.11.19-alpha**(stage3 r12)。
+
 ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除いた
 「chroot 可能な最小ベース」です。実機インストールの**既定の方法**であり、
 ディスクへ展開して chroot し、その中で `zpkg` を使ってカーネルと GRUB を導入します。
@@ -40,7 +42,8 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 
 - stage3 の一般配布は**準備中(Coming soon)**。公開時はサイトの
   ダウンロードページと GitHub Releases で案内する
-- 現在は開発者向けに `zignos-build/make-stage3.sh` で生成する
+- 現在は開発者向けに `zignos-build/make-stage3.sh` で生成する。ビルド時に
+  `release.json`(SHA-256・パッケージ一覧・サイズ・配布物)も生成される
 - GitHub の 1 ファイル 2 GiB 制限があるため、公開時は分割して添付する
 
 ## ビルド
@@ -48,13 +51,15 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 build VM(`$ZIGNOS_ROOT` がマウント済み)で:
 
 ```sh
-sudo OUT=/var/tmp/zignos-stage3.tar.xz ./make-stage3.sh
-sha256sum /var/tmp/zignos-stage3.tar.xz > /var/tmp/zignos-stage3.tar.xz.sha256
+sudo OUT=/var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz ./make-stage3.sh
+sha256sum /var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz > /var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz.sha256
 ```
 
 `make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、**base.list の依存クロージャ**
 (chroot 内の `zpkg depends` で計算)に無いパッケージ(ツール類)と linux/grub を
 `zpkg remove` で外してから固めます。DB と中身が一致した状態になります。
+リリース名と revision は `zignos-build/release.conf` で決まり、`make-stage3.sh` が
+`<OUT>.release.json`(リリースマニフェスト)と配布物の SHA-256 を生成します。
 
 ## クイックスタート
 
@@ -108,7 +113,7 @@ efibootmgr -v
 
 | 形態 | 中身 | 用途 |
 |---|---|---|
-| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(53) | 既定の実機インストール。自分で展開・chroot して完成させる |
+| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(54) | 既定の実機インストール。自分で展開・chroot して完成させる |
 | **seed**(`make-seed.sh`) | 実行中のフルシステム | 開発者が既存システムを複製・拡張する |
 | **イメージ**(`make-image.sh`) | 起動可能な完成ディスク像(BIOS/UEFI) | dd してすぐ起動する |
 | **installer**(`zignos-install`) | 実行中システムを別ディスクへコピー | USB から起動して内部ディスクへ導入する |
