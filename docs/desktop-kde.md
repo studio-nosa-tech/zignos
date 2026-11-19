@@ -27,53 +27,52 @@ QEMU での検証方法を確定させる。**この文書の時点ではレシ�
 
 ## 3. バージョン基準とチャンネル
 
-デスクトップは **stable / testing と unstable でバージョン系列を分ける**。
+チャンネルは **Stable = 安定/LTS、Testing = 最新安定版、Unstable = さらに挑戦的**の
+3段階にする。変更は必ず **Unstable → Testing → Stable** の順に検証し、
+逆流させない。
 
-- **stable / testing**: KDE Plasma の **LTS 系(6.6)** を固定する。
-  Qt 6.8 LTS / KF6 6.18 と組み合わせ、長期サポートを優先する。
-- **unstable**: 最新の Plasma(現在 6.8)を追従する。Qt 6.11 / KF6 6.32 など、
-  その時点の最新安定版を使う。
-- `core/` と `main/` は従来どおりチャンネル間で同じ内容を基本とし、
-  デスクトップ関連(`desktop/`)だけを系列ごとに分岐させる。
+- **Stable**: Linux LTS と KDE LTS を採用する。長期サポートと保守性を優先する
+- **Testing**: Linux と KDE の最新安定版(またはそれに準ずるもの)を採用する
+- **Unstable**: Testing よりさらに新しく、RC / beta / mainline / git snapshot を
+  含む挑戦的な構成にする
 
-| コンポーネント | stable / testing(LTS) | unstable(最新追従) |
-|---|---|---|
-| KDE Plasma | **6.6.7 LTS** | **6.8.2**(以降は最新安定版) |
-| Qt | **6.8.5 LTS** | **6.11.0**(以降は最新安定版) |
-| KDE Frameworks | **6.18.0** | **6.32.0**(以降は最新安定版) |
-| KDE Gear(アプリ) | **25.04.3** | **26.08.0**(以降は最新安定版) |
-| Wayland | 1.25.0 | KWin 6.8 の要求に追従(1.26 系) |
-| wayland-protocols | 1.49 | 最新安定版 |
-| Mesa | 26.2.7 | 26.3.1(以降は最新安定版) |
-| elogind | 257.16 | 257.16(共有) |
-| Linux-PAM | 1.7.3 | 1.7.3(共有) |
-| polkit | 128 | 128(共有) |
-| PipeWire | 1.6.7 | 1.6.7(共有。必要なら最新へ) |
-| WirePlumber | 0.5.19 | 0.5.19(共有) |
-| Plasma Login Manager | 6.6.7 | 6.8.2(以降は最新安定版) |
-| NetworkManager | 1.58.1 | 1.58.1(共有) |
-| カーネル | 既存 7.1.8 系 | 既存 7.1.8 系(共有) |
+| コンポーネント | Stable(LTS/安定) | Testing(最新安定) | Unstable(挑戦的) |
+|---|---|---|---|
+| Linux kernel | **6.18.x LTS**(6.18.64 系) | **7.3.x**(7.3.3 系) | **7.4-rc / mainline** |
+| KDE Plasma | **6.6.7 LTS** | **6.8.2** | **6.9 dev / beta / RC** |
+| Qt | **6.8.5 LTS** | **6.11.0** | **6.12 dev / beta** |
+| KDE Frameworks | **6.18.0** | **6.32.0** | **6.33 / master** |
+| KDE Gear(アプリ) | **25.04.3** | **26.08.0** | **26.12 beta / master** |
+| Wayland | 1.25.0 | 最新安定版 | git snapshot |
+| wayland-protocols | 1.49 | 最新安定版 | git snapshot |
+| Mesa | 26.2.7 | 26.3.1 | 27.0 dev / git |
+| elogind | 257.16 | 257.16(共有) | 最新 / git |
+| Linux-PAM | 1.7.3 | 1.7.3(共有) | 最新 / git |
+| polkit | 128 | 128(共有) | 最新 / git |
+| PipeWire | 1.6.7 | 最新安定版 | git snapshot |
+| WirePlumber | 0.5.19 | 最新安定版 | git snapshot |
+| Plasma Login Manager | 6.6.7 | 6.8.2 | 6.9 dev / beta |
+| NetworkManager | 1.58.1 | 最新安定版 | git snapshot |
+| カーネル設定 | LTS 向け | 最新向け | mainline 向け |
 
-KDE Gear には Plasma のような LTS 版が無い。そのため stable / testing では
+### 昇格の考え方
+
+- 新機能・新バージョンはまず **Unstable** に入れる
+- Unstable でビルド・起動・主要操作が通ったら **Testing** へ昇格する
+- Testing で十分に検証された変更だけを **Stable** へ入れる
+- Stable は LTS ブランチなので、Testing の最新版がそのまま Stable になるわけでは
+  ない。**同じ修正・機能を Stable の LTS 系へバックポートする**形で反映する
+- Stable の LTS ポイントリリースも、先行して Unstable / Testing で検証した
+  同等の変更を確認してから適用する。**Stable → Testing → Unstable の逆流は禁止**
+- セキュリティ修正で緊急を要する場合も、少なくとも Testing での確認を経て
+  Stable へ入れる。例外を作る場合は理由と影響を記録する
+
+KDE Gear には Plasma のような LTS 版が無い。そのため Stable では
 **Qt 6.8 LTS / KF6 6.18 でビルドできる最新の Gear(25.04.3)** を固定し、
-unstable は最新の Gear(26.08.0)を追従する。Gear の版はアプリ単位で
-要求が異なるため、実装時に各アプリの `CMakeLists.txt` を確認する。
-
-### チャンネル運用
-
-- **LTS のポイントリリース**(Plasma 6.6.8、Gear 25.04.4 など)は
-  testing → stable の順に適用する。unstable は LTS に戻さない。
-- **最新版**(Plasma 6.8.x、Gear 26.08.x、Qt 6.11.x など)は unstable のみ。
-  新しい LTS 系列(例: Plasma 6.9 LTS)が決まった時点で、stable / testing の
-  系列を切り替える。
-- stable → unstable の切り替えは Qt / KF6 / Plasma / Gear のメジャー更新を
-  伴う。`zpkg upgrade -p` で差分を確認し、`upgrade_warning` と
-  `--allow-downgrade` の扱いを設計する。
-- レシピ数・バージョンはチャンネル間で一致しなくなる。リリースマニフェストの
-  `recipes.per_channel` は将来、チャンネル別の値を持つように拡張する。
+Testing は最新安定版(26.08.0)、Unstable は次期版(26.12 beta)を追従する。
 
 > バージョンは設計時点の候補。実装時は各 tarball の `CMakeLists.txt` と
-> KDE のリリースノートで最低要件を再確認し、パッチ版を固定する。
+> KDE / kernel.org のリリースノートで最低要件を再確認し、パッチ版を固定する。
 
 ## 4. アーキテクチャ
 
@@ -182,31 +181,41 @@ Help Center が必要になった時点で QtWebEngine と一緒に追加する�
 
 - `build` は `/usr/share/zignos/meta/<name>` に小さなマーカーファイルを置く
   (destroot が空だと zpkg がエラーになるため)
-- `depends` はコンポーネント名を列挙する。stable / testing と unstable で
+- `depends` はコンポーネント名を列挙する。Stable / Testing / Unstable で
   バージョン系列が違うため、必要なら `>=plasma-workspace-6.6` のような
   制約をチャンネルごとに付ける
-- `plasma-meta` の `version` は Plasma の版(6.6.7 / 6.8.2)、
-  `kde-applications` の `version` は KDE Gear の版(25.04.3 / 26.08.0)に合わせる
+- `plasma-meta` の `version` は Plasma の版(Stable 6.6.7 / Testing 6.8.2 /
+  Unstable 6.9 dev)、`kde-applications` の `version` は KDE Gear の版
+  (Stable 25.04.3 / Testing 26.08.0 / Unstable 26.12 beta)に合わせる
 - メタパッケージ自体は stage3 / 既定イメージに含めない。`desktop/` から
   ユーザーが選んでインストールする
 
 ## 6. チャンネル戦略
 
 ```
-stable/desktop    Plasma 6.6 LTS + Gear 25.04.3
-testing/desktop   Plasma 6.6 LTS + Gear 25.04.3(次期 stable の検証)
-unstable/desktop  Plasma 6.8 latest + Gear 26.08 latest
+stable/     Linux 6.18 LTS + Plasma 6.6 LTS + Gear 25.04.3
+testing/    Linux 7.3 最新安定 + Plasma 6.8 最新安定 + Gear 26.08
+unstable/   Linux 7.4-rc/mainline + Plasma 6.9 dev/beta + Gear 26.12 beta
 ```
 
-- stable / testing は **LTS 固定**。LTS のポイントリリースだけを
-  testing → stable に昇格する
-- unstable は **最新追従**。Plasma / Qt / KF6 / Gear の最新安定版を入れ、
-  新しい LTS が出るまで stable に戻さない
-- `core/` / `main/` はチャンネル間で同一内容を維持する。Qt / KF6 / Plasma /
-  Gear / Mesa / Wayland などデスクトップ専用の依存は `desktop/` に置く
+> 現行のレシピツリーは全チャンネル Linux 7.1.8 のまま。M43 で
+> stable = 6.18 LTS、testing = 7.3、unstable = 7.4-rc/mainline に分岐する。
+
+- **Stable** は LTS / 安定版を固定する。Linux は 6.18 LTS、KDE は Plasma 6.6 LTS
+- **Testing** は Linux / KDE の最新安定版を採用する。現在は Linux 7.3、
+  Plasma 6.8、Qt 6.11、KF6 6.32、Gear 26.08
+- **Unstable** は Testing よりさらに新しく、Linux mainline / RC、Plasma 6.9
+  dev/beta、Qt 6.12 dev/beta、KF6 master、Gear 26.12 beta を含む
+- **昇格順は Unstable → Testing → Stable**。逆流させない
+- Stable は LTS ブランチのため、Testing の最新版をそのまま取り込むのではなく、
+  検証済みの修正を LTS へバックポートする。LTS ポイントリリースも
+  Unstable / Testing で先行検証した同等の変更を確認してから適用する
+- `core/linux` はチャンネルごとに系列が異なる。その他の `core/` / `main/` は
+  原則共有し、必要になったものだけ分岐させる
+- `desktop/` は Qt / KF6 / Plasma / Gear の系列ごとに分岐する
 - チャンネル切り替えは大規模なアップグレードになる。`zpkg upgrade -p` の
   差分、`upgrade_warning`、ダウングレード確認を必須にする
-- レシピ数がチャンネルで異なる可能性があるため、リリースマニフェストの
+- レシピ数・バージョンがチャンネルで異なるため、リリースマニフェストの
   `recipes.per_channel` はチャンネル別の値へ拡張する
 
 ## 7. 依存インベントリ
@@ -244,7 +253,7 @@ unstable/desktop  Plasma 6.8 latest + Gear 26.08 latest
 - 日本語デスクトップのため **Noto CJK は必須**
 - `hicolor-icon-theme` と Breeze アイコンは Plasma 側で導入
 
-### L3: Qt(stable/testing 6.8 LTS / unstable 6.11)(約 12)
+### L3: Qt(Stable 6.8 LTS / Testing 6.11 / Unstable 6.12 dev)(約 12)
 
 `icu` / `qtbase` / `qtdeclarative` / `qtsvg` / `qtwayland` /
 `qtshadertools` / `qt5compat` / `qttools` / `qtimageformats` /
@@ -253,13 +262,13 @@ unstable/desktop  Plasma 6.8 latest + Gear 26.08 latest
 - `qtbase` は Wayland クライアント、OpenGL、fontconfig、DBus を有効化
 - X11 は初版では無効(`-no-xcb`)。XWayland 導入時に再有効化を検討
 - Qt 6.8 / 6.11 と既存 OpenSSL 4.0.1 の互換性は実装時に configure で確認する
-- unstable は Qt 6.11 系を使い、stable/testing は Qt 6.8 LTS を固定する
+- Stable は Qt 6.8 LTS、Testing は Qt 6.11、Unstable は Qt 6.12 dev/beta を使う
 - QtWebEngine は入れない(Help Center などの一部機能は後回し)
 
-### L4: KDE Frameworks(stable/testing 6.18 / unstable 6.32)(約 40)
+### L4: KDE Frameworks(Stable 6.18 / Testing 6.32 / Unstable 6.33/master)(約 40)
 
-ECM と Tier 1〜3 のサブセット。stable/testing は KF6 6.18、unstable は
-最新の KF6 を使う。Plasma 6.6 が必要とするものを基準に絞る。
+ECM と Tier 1〜3 のサブセット。Stable は KF6 6.18、Testing は 6.32、
+Unstable は 6.33 / master を使う。Plasma 6.6 が必要とするものを基準に絞る。
 
 - Tier 1: `KCoreAddons` `KConfig` `KI18n` `KDBusAddons` `KWidgetsAddons`
   `KWindowSystem` `KItemViews` `KCompletion` `KCodecs` `KArchive`
@@ -274,7 +283,7 @@ ECM と Tier 1〜3 のサブセット。stable/testing は KF6 6.18、unstable �
 - 追加: `Kirigami` `KirigamiAddons` `KDocTools`(任意) `Sonnet`(任意)
 - `KIO` のビルドには多くの Tier 1/2 が必要。ビルド順は依存で自動化する
 
-### L5: Plasma(stable/testing 6.6 LTS / unstable 6.8)(約 28)
+### L5: Plasma(Stable 6.6 LTS / Testing 6.8 / Unstable 6.9 dev)(約 28)
 
 `libplasma` / `plasma-activities` / `plasma-activities-stats` /
 `plasma-wayland-protocols` / `kdecoration` / `kscreen` / `kscreenlocker` /
@@ -285,7 +294,7 @@ ECM と Tier 1〜3 のサブセット。stable/testing は KF6 6.18、unstable �
 `kactivitymanagerd` / `plasma-nm` / `plasma-pa` / `powerdevil` /
 `polkit-kde-agent` / `xdg-desktop-portal-kde`
 
-- stable/testing は Plasma 6.6 LTS、unstable は Plasma 6.8 系を使う
+- Stable は Plasma 6.6 LTS、Testing は 6.8 系、Unstable は 6.9 dev/beta を使う
 - `kwin` は Wayland バックエンドを有効化。初版は `KWIN_BUILD_X11=OFF`
 - `kscreenlocker` は PAM を使用する
 - `plasma-nm` は既存 NetworkManager と `NetworkManagerQt` を使用
@@ -443,7 +452,7 @@ qemu-system-x86_64 \
 | M43 | 基盤(PAM/elogind/polkit/Wayland/Mesa/フォント/Qt6)+ メタレシピの骨格 | Qt6 QML サンプルが headless で起動。DRM/seat の単体確認 |
 | M44 | KF6 + KWin + Plasma 最小 + `plasma-meta` | QEMU で `startplasma-wayland` が起動し、パネル/デスクトップを確認 |
 | M45 | フル Plasma(PLM/音声/NM/電源/設定)+ `kde-applications` | ログイン → 設定/ネットワーク/音声/アプリ/ログアウトが動作 |
-| M46 | 配布物(イメージ/ISO/実機/LTS 移行) | 実機 GPU で起動、stable/testing の LTS と unstable の最新系を配布 |
+| M46 | 配布物(イメージ/ISO/実機/LTS 移行) | 実機 GPU で起動、Stable LTS / Testing 最新安定 / Unstable 挑戦版を配布 |
 
 M43 以降は依存が多く、1 フェーズで完結しない可能性がある。各フェーズで
 「動く最小構成」を積み上げ、動かないパッケージは次フェーズへ送る。
@@ -460,7 +469,7 @@ M43 以降は依存が多く、1 フェーズで完結しない可能性があ�
 | PLM の CVE | ローカル権限昇格 | 6.6.3 以降を固定。問題時は SDDM |
 | KWin の logind 依存 | Wayland セッションが起動しない | elogind を必須にし、seatd を併用しない |
 | KF/Plasma/Qt の版ずれ | ビルド/実行時破損 | バージョン表を固定し、依存で順序を強制 |
-| stable/testing と unstable のレシピ分岐 | チャンネル切替時の大規模更新・保守二重化 | desktop のみ分岐し、core/main は共有。LTS と最新の差分を文書化 |
+| チャンネル間のレシピ分岐(core/linux + desktop) | チャンネル切替時の大規模更新・保守二重化 | 分岐を core/linux と desktop に限定し、他は共有。LTS / 最新 / 挑戦版の差分を文書化 |
 | KDE Gear の LTS が無い | stable のアプリが古くなる | Qt 6.8 で動く最新(25.04.3)を固定し、次期 LTS で更新 |
 | Plasma 6.8 の Wayland 専用化 | 将来の移行で X11 が消える | 6.6 LTS の間に Wayland を完成させる |
 | 再現性の低下 | ビルド差 | CMake の埋め込みパス/時刻を調査し、後段で対応 |
@@ -472,6 +481,6 @@ M43 以降は依存が多く、1 フェーズで完結しない可能性があ�
 - XWayland を初版に含めるか、Wayland ネイティブのみで始めるか
 - 音声を libpulse 経由にするか、PipeWire の PulseAudio 互換のみで始めるか
 - `kde-applications` の essential セットに何を含めるか(フルセットはサブメタへ)
-- stable/testing の Gear を 25.04.3 で固定してよいか(25.08 以降は Qt 6.9 要求)
-- unstable の KDE 最新版をどのタイミングで取り込むか(Plasma 6.8 → 6.9)
+- Stable の Gear を 25.04.3 で固定してよいか(25.08 以降は Qt 6.9 要求)
+- Unstable の Plasma 6.9 beta / Linux 7.4-rc をどのタイミングで取り込むか
 - デスクトップ入りイメージを既存イメージと分けるか、別 ISO にするか
