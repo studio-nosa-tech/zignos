@@ -862,3 +862,75 @@ QEMU(TCG、`virtio-vga`、`kms_swrast`)で tty1 の PAM ログインから
 
 stable は **core 77 + main 100 + desktop 205 = 382**、
 testing / unstable は **core 77 + main 102 + desktop 209 = 388**。
+
+## M48: グラフィカルログイン(SDDM / PLM)
+
+M48 で SDDM を全チャンネル、Plasma Login Manager を testing / unstable に
+追加した。`plasma-meta` は両方をインストールするが、**サービスはどちらか
+一方だけ**を有効にする。
+
+```sh
+# SDDM を使う場合
+rc-update add sddm default
+rc-service sddm start
+
+# PLM を使う場合 (testing / unstable)
+rc-update add plasmalogin default
+rc-service plasmalogin start
+```
+
+両方を同時に有効にしない。切り替えるときは先に片方を
+`rc-service ... stop` / `rc-update del ... default` する。
+
+### greeter の構成
+
+- **SDDM 0.21.0-r6** — Qt 6 / elogind / `NO_SYSTEMD=ON`。Wayland greeter は
+  `kwin_wayland --drm`。`sddm` ユーザー(620)と `/var/lib/sddm` は
+  initscripts と post_install が用意する
+- **PLM 6.8.3-r1** — 上流の systemd user unit を使わず、
+  `/usr/libexec/zignos-plasmalogin-greeter` が `dbus-run-session` の下で
+  `kwin_wayland` と `plasma-login-greeter` を起動する。`plasmalogin`
+  ユーザー(621)、PAM、`/var/lib/plasmalogin` はパッケージが用意する
+- **D-Bus ポリシー** — `org.freedesktop.DisplayManager.conf` は initscripts
+  r25 が所有する。SDDM / PLM は自前のコピーを削除する
+- **カーソル** — `XCURSOR_THEME=breeze_cursors` を既定にする。ZIGNOS には
+  汎用の `default` カーソルテーマが無いため、未設定だと KWin が
+  `Failed to load cursor theme "default"` を出す
+- **補助グループ** — SDDM / PLM の helper は root の ambient groups を
+  セッションへ渡さないようパッチしてある。これが無いと greeter と
+  ユーザーセッションに gid 0(root)が混入する
+
+### VT と console getty
+
+SDDM 0.21 は `MinimumVT` を廃止し、最初の空き VT を使う。`console`
+getty が tty1 を掴んでいて greeter が `HELPER_TTY_ERROR` になる場合は、
+tty1 を空ける:
+
+```sh
+rc-update del console default
+rc-service console stop
+```
+
+シリアルコンソール(ttyS0)は残る。PLM は `PLASMALOGIN_INITIAL_VT=7` で
+VT7 を使うため、tty1 の getty と衝突しない。
+
+### QEMU での検証状況
+
+SDDM / PLM とも、daemon 起動、PAM による greeter セッション作成、KWin の
+DRM 起動までを QEMU で確認した。しかし `virtio-vga` + `kms_swrast` の
+Mesa softpipe では、透過ウィンドウを合成する段階で KWin が
+`libgallium` の `sp_find_cached_tile` で segfault する(Mesa 26.2.7 と
+26.3.1 の両方)。これは greeter の QML や PAM の問題ではなく、QEMU の
+ソフトウェア GL に固有の不具合である。実 GPU、または softpipe 修正後の
+QEMU で greeter の表示とログインを再検証する。
+
+なお、通常の Plasma ユーザーセッション(不透明なデスクトップ)は同じ
+Mesa でも動作する。M47 の Testing デスクトップ検証はこの経路で行った。
+
+### stage3 r18
+
+M48 の initscripts r25 / shadow r3 を含む stage3 r18 を生成した。
+57 パッケージ / 978 MiB、sha256
+`85f5329a28301f094c228057f1c4e556ed95ab36a3e2867bd6aab853f333d329`。
+QEMU で起動し、PAM の root ログイン、`video` / `render` / `shadow` /
+`sddm` グループ、`org.freedesktop.DisplayManager.conf` を確認した。

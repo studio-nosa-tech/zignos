@@ -341,6 +341,49 @@ M46 第1増分完了時点で各チャンネル **core 77 + main 98 + desktop 20
 M47 完了時点で **stable 382(core 77 + main 100 + desktop 205)**、
 **testing・unstable 388(core 77 + main 102 + desktop 209)** レシピ。
 
+## M48: SDDM 全チャンネル + Plasma Login Manager(2026-11-21)
+
+- [x] **SDDM を全チャンネルへ** — SDDM 0.21.0-r6 を stable / testing /
+  unstable の `plasma-meta` 依存に追加。stable は Qt 6.8.5、testing /
+  unstable は Qt 6.11.3 のビルドルートで binpkg を生成した。
+  `sddm` ユーザー / グループ(620)は initscripts、`/var/lib/sddm` の
+  所有権は post_install が設定する
+- [x] **PLM を testing / unstable へ** — `plasma-login-manager` 6.8.3-r1 を
+  追加。上流は systemd user unit で greeter を起動するため、OpenRC 用に
+  `dbus-run-session` → `kwin_wayland` → `plasma-login-greeter` の
+  wrapper に置き換えた。init スクリプト、PAM、`plasmalogin` ユーザー
+  (621)、`/var/lib/plasmalogin` をパッケージで用意する
+- [x] **共通 D-Bus ポリシー** — SDDM と PLM が同じ
+  `org.freedesktop.DisplayManager.conf` を所有して衝突していたため、
+  initscripts r25 に移した。両パッケージは自前のコピーを削除する
+- [x] **greeter の補助グループ漏れを修正** — SDDM / PLM の helper は
+  root で起動した際の ambient groups をそのままセッションへ渡すため、
+  OpenRC では greeter とユーザーセッションに `root`(gid 0)が混入していた。
+  helper のパッチで ambient groups を無視し、`getgrouplist()` の
+  ユーザーグループ(`video` / `render` など)だけを使う
+- [x] **greeter 環境** — PLM wrapper は `dbus-run-session` でセッション
+  バスを用意し、`XCURSOR_THEME=breeze_cursors` を既定にする。SDDM の
+  `GreeterEnvironment` にも同じカーソル設定を追加した
+- [x] **SDDM の VT** — SDDM 0.21 は `MinimumVT` を廃止し、最初の空き VT
+  を使う。`console` getty が tty1 を掴んでいる環境で greeter が
+  `HELPER_TTY_ERROR` になる場合は `rc-update del console default` で
+  tty1 を空ける。PLM は `PLASMALOGIN_INITIAL_VT=7` で VT7 を使う
+- [ ] **QEMU での greeter 目視** — SDDM / PLM とも daemon・PAM セッション・
+  KWin 起動までは確認したが、QEMU の `virtio-vga` + `kms_swrast` では
+  KWin が Mesa softpipe の `sp_find_cached_tile` で segfault する
+  (Mesa 26.2.7 / 26.3.1 の両方)。実 GPU または softpipe 修正後に
+  greeter の表示とログインを再検証する
+
+M48 の binpkg はチャンネル別キャッシュで生成した:
+`/var/cache/zpkg-stable`(SDDM)、`/var/cache/zpkg-testing` /
+`/var/cache/zpkg-unstable`(SDDM + PLM)。
+
+- [x] **stage3 r18** — 57 パッケージ / 978 MiB、sha256
+  `85f5329a28301f094c228057f1c4e556ed95ab36a3e2867bd6aab853f333d329`。
+  QEMU で起動し、PAM の root ログイン、initscripts r25 / shadow r3、
+  `video` / `render` / `shadow` / `sddm` グループ、
+  `org.freedesktop.DisplayManager.conf` を確認した
+
 ## M44: KF6 + KWin + Plasma 最小(2026-11-20 QEMU 実走行)
 
 Qt 6.8.5 / KF6 6.18.0 / Plasma 6.4.5 のデスクトップスタックを実装し、
