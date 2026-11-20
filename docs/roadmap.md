@@ -5,19 +5,31 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 [README.md](../README.md) の「ステータス」も参照。
 
 > 各マイルストーン節の数値・構成は**その時点の記録**。パッケージ数やベース構成は
-> 以後のマイルストーンで変わっている(現在は M42 の節と下の「現在のシステム」が正)。
+> 以後のマイルストーンで変わっている(現在は M47 の節と下の「現在のシステム」が正)。
 
-## 現在のシステム(2026-11-19)
+## 現在のシステム(2026-11-21)
 
-- **GUI: 基盤実装中** — KDE Plasma 6 (Wayland)。`desktop/` は M43 基盤 6 パッケージ(PAM / elogind / polkit / duktape / Jinja2)。`plasma-meta`(Plasma 本体)と `kde-applications`(KDE アプリ)に分離し、stable は Linux/KDE LTS、testing は最新安定版、unstable はさらに挑戦的な版を追従する。M43 で基盤から実装中(設計: `docs/desktop-kde.md`)
-- **base.list 37 トップレベル = 依存込み 64 パッケージ**(唯一の定義)/ 12G ブータブルイメージ(BIOS/UEFI 版)。レシピツリーは各チャンネル 168 個(core 76 + main 86 + desktop 6)× 3 = 504(M43 開発中)
-- 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → eudev 3.3.0 → serial/VGA ログイン(shadow)
-- カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系は組み込み、GPU/WiFi/追加 NIC はモジュール)。root は initramfs が `root=UUID=` で解決
+- **GUI: M47 完了** — Stable / Testing / Unstable の系列を分岐。Stable は
+  Linux 6.18.64 LTS / Qt 6.8.5 LTS / KF6 6.18 / Plasma 6.4.5 / Gear 25.04.3 /
+  Mesa 26.2.7、Testing は Linux 7.3.5 / Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 /
+  Gear 26.08.3 / Mesa 26.3.1、Unstable は Linux 7.4-rc3 / Gear 26.11.80 beta。
+  Qt 6.12 / KF6 6.33 / Plasma 6.9 は Plasma 6.9 と同時に移行する。
+  Testing デスクトップは QEMU でパネル・壁紙・KRunner・Dolphin・Kate・
+  UDisks2 まで確認し、未解決 soname 0
+  (設計・実装結果: `docs/desktop-kde.md`)
+- **base.list 37 トップレベル**。**stage3 r17 は 57 パッケージ / 978 MiB**(2026.11.21-alpha、
+  sha256 `ccc76332b62ae2fb075008ef03f58a66ad5f17d21bbdaff4c0904c61ff6d0192`)。initscripts r23
+  (video/render/shadow ほかの標準グループ)と shadow r3(unix_chkpwd の setgid、
+  `/etc/shadow` の `root:shadow 0640`)を反映し、QEMU で起動・PAM ログイン・
+  video グループを確認した。レシピツリーは **stable 382(core 77 + main 100 + desktop 205)/
+  testing・unstable 388(core 77 + main 102 + desktop 209)**
+- 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → eudev 3.3.0 → serial/VGA ログイン(shadow / PAM)
+- カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系・HDA/USB/virtio-snd 音声はモジュール、GPU/WiFi/追加 NIC もモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
-- NetworkManager 1.58.1 は main から任意導入。`zpkg install networkmanager` → `rc-update add networkmanager default`。WiFi は別途 `zpkg install wpa_supplicant`
+- NetworkManager 1.58.1 は main から任意導入。polkit 認証を有効化し、`zpkg install plasma-nm` で KDE のトレイ/KCM から操作できる。WiFi は `networkmanager-wifi`
 - 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)を main/ から任意インストール。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
-- サービス: ベースが有効化するのは udev(eudev)/ console(ttyS0)/ console-vga(tty1) のみ。mdev はフォールバックとして同梱するが無効。dhcpcd/dbus/sshd/chronyd/wpa_supplicant/crond/nftables は入れてから自分で有効化
-- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 86 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui)があり、任意インストール
+- サービス: ベースが有効化するのは udev(eudev)/ console(ttyS0)/ console-vga(tty1) のみ。mdev はフォールバックとして同梱するが無効。デスクトップでは dbus/elogind/polkit を default で有効化し、UPower は専用の OpenRC サービス、PipeWire/WirePlumber は Plasma の XDG autostart から起動する
+- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 100–102 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui、M46 のストレージ/グラフィックスライブラリ、M47 の Vulkan / libssh / qtkeychain)があり、任意インストール。desktop/ は 205–209 パッケージ
 - zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ・レシピ同期(`zpkg sync`)・依存アトム解決(バージョン制約 / provides / conflicts / 逆依存 / USE 制約)・Ed25519 署名(index / レシピ manifest / ロールバック・期限)・bubblewrap ビルド隔離(ro root / namespace / capability / network)・再現可能ビルド(SOURCE_DATE_EPOCH / ビルドログ / provenance / SPDX 2.3 SBOM / `--repro-check`)・リリースチャンネル(stable/testing/unstable)・upgrade の差分表示/全ビルド後インストール/整合性チェック・リリースマニフェスト(ビルドごとの release.json)
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`
@@ -68,9 +80,12 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M40 | リリースチャンネルと安全な upgrade(zpkg 0.2.0) | 完了(2026-11-19 実走行) | - |
 | M41 | リリース情報の一元管理(release.json / 配布物の自動生成) | 完了(2026-11-19 実走行) | - |
 | M42 | KDE Plasma 6 (Wayland) 設計(plasma-meta/kde-applications 分離・3段階チャンネル) | 設計完了(2026-11-19) | - |
-| M43 | デスクトップ基盤(PAM / elogind / Wayland / Mesa / フォント / Qt6) | 進行中(2026-11-19) | - |
+| M43 | デスクトップ基盤(PAM / elogind / Wayland / Mesa / フォント / Qt6) | 完了(2026-11-19 実走行) | - |
+| M44 | KF6 + KWin + Plasma 最小(Xwayland / kactivitymanagerd / PAM login) | 完了(2026-11-20 QEMU 実走行) | - |
+| M45 | フル Plasma(音声 / NetworkManager / 電源 / アプリ / GLX) | 完了(2026-11-20 QEMU 実走行) | - |
+| M46 | 配布物(イメージ/ISO/実機/LTS 移行)+ UDisks2 / KDE アプリ | 進行中(2026-11-20 UDisks2・アプリ拡張まで) | - |
 
-次の候補: **KDE Plasma 6 (Wayland) 基盤(M43: PAM/elogind/Wayland/Mesa/Qt6)** / UEFI での起動確認と実機検証 / リリースマニフェストの CI 連携 / ストレージ系(LUKS/LVM/XFS/Btrfs) / 公式署名鍵の運用と binpkg リポジトリの公開 / 最小依存ビルドルート / resource limit / SAT solver(複数バージョン・スロットを含む完全解)。
+次の候補: **M46 の残り(デスクトップ入りイメージ/ISO・実機 GPU・Plasma 6.6 LTS 移行/PLM・Spectacle/kio-extras)** / UEFI での起動確認と実機検証 / リリースマニフェストの CI 連携 / ストレージ系(LUKS/LVM/XFS/Btrfs) / 公式署名鍵の運用と binpkg リポジトリの公開 / 最小依存ビルドルート / resource limit / SAT solver(複数バージョン・スロットを含む完全解)。
 
 ## M25: stage3 tarball(2026-11-17 完走)
 
@@ -186,10 +201,198 @@ Portage(emerge)風のフェーズ行を入れた。
   イメージとも **BOOT CHECK PASSED**(7.1.8)
 
 
+## M45: フル Plasma(音声 / NetworkManager / 電源 / アプリ / GLX)(2026-11-20 QEMU 実走行)
+
+Plasma 6.4.5 のセッションに、PipeWire 音声、plasma-nm、powerdevil/UPower、
+KDE アプリと壁紙を追加した。QEMU(virtio-vga / TCG / `-cpu max` / intel-hda)で
+tty1 の PAM ログイン → `startplasma-wayland` を実行し、壁紙・パネル・
+Konsole / Dolphin / KCalc / Filelight・音量・ネットワーク・電源トレイを確認した。
+詳細は `docs/desktop-kde.md` の第 15 節。
+
+- [x] **音声** — `alsa-lib 1.2.16` / `libpulse 17.0`(クライアントのみ)/
+  `libsndfile 1.2.2` / `pipewire 1.6.7` / `wireplumber 0.5.19` /
+  `pulseaudio-qt 1.7.0` / `plasma-pa 6.4.5`。PipeWire は XDG autostart
+  (`zignos-pipewire-session`)から `pipewire` + `pipewire-pulse` + WirePlumber を
+  起動し、`pactl` の既定 sink と `wpctl` の HDA デバイスを確認。カーネル r6 で
+  `CONFIG_SND*`(HDA / USB / virtio-snd)をモジュールとして有効化
+- [x] **NetworkManager** — `polkit` を有効化した `networkmanager 1.58.1-r5`、
+  `plasma-nm 6.4.5`、`modemmanager 1.24.2` + `modemmanager-qt 6.18.0`。
+  `nmcli` で eth0 接続、plasma-nm のトレイアイコンを確認
+- [x] **電源** — `upower 1.91.5` + OpenRC `upower` サービス、`powerdevil 6.4.5`。
+  D-Bus アクティベーションは system bus が messagebus で root に setuid できない
+  ため、root で動く init スクリプトを同梱した。`upower -d` と powerdevil の
+  起動を確認
+- [x] **設定・アプリ** — `kirigami-addons 1.7.0`、`plasma-workspace-wallpapers`、
+  `polkit-kde-agent-1`、Konsole / Dolphin / KCalc / Filelight 25.04.3。
+  `plasma-meta` を実コンポーネントに更新し、`kde-applications` はこの 4 アプリに
+  絞った。kickoff の QML(kirigami-addons)ロードを確認
+- [x] **Xwayland GLX** — `libglvnd` を X11/GLX 有効で再ビルドし、Mesa を
+  `-Dglx=dri` + `libXxf86vm` で再ビルド。Xwayland を `-Dglx=true` にして
+  Xwayland 上で **GLX 1.4** を確認
+- [x] **kcm_style** — `xrdb 1.2.2` を追加し、plasma-workspace r2 で kcminit
+  フックを復帰。xrdb ハングは再現せず、Plasma が通常起動することを確認
+- [x] **PAM / OpenRC** — linux-pam r2 に `system-login` / `system-local-login` を
+  追加。initscripts r20 に SDDM 用アカウントを追加。コンソール PAM ログイン、
+  SSH パスワードログイン、`doas` の回帰を確認
+- [x] **イメージ生成の修正** — `make-image.sh` の tar exclude をルート直下に
+  アンカー(`./sys` 等)。`--exclude=sys` が `/usr/include/sys` も消して
+  インストール先でコンパイル不能になる問題を修正
+- [x] **stage3 r15 / 2026.11.20-alpha** — 55 パッケージ / 976 MiB
+  (base closure 65)。linux-pam r3(`system-login` / `system-local-login`)と
+  initscripts r20 を反映し、`D:\zignos-stage3\` に配置。SHA-256 は
+  `0f54ff44cae3491b77282583bbf326667d1f603bc24116c8283895723feeaac0`
+- [ ] **PLM / SDDM** — Plasma Login Manager は Plasma 6.6 以降(Qt 6.10 /
+  KF6 6.22)でのみ提供されるため、Qt 6.8.5 の M45 では採用できない。
+  SDDM 0.21 をレシピ化し Wayland greeter 設定も用意したが、QEMU では
+  greeter が起動直後に終了し画面を出せなかった。M45 はコンソール PAM
+  ログイン + `startplasma-wayland` とし、グラフィカルログインは M46 の
+  6.6 移行時に PLM で再検証する
+- [ ] **UDisks2 / 追加アプリ** — UDisks2 と Kate / Ark / Gwenview / Okular /
+  Spectacle / KWalletManager / kio-extras は M46 へ
+
+M45 完了時点で各チャンネル **core 77 + main 87 + desktop 195 = 359** レシピ。
+
+## M46: UDisks2 + KDE アプリ拡張(2026-11-20 進行中)
+
+M45 のデスクトップに、リムーバブルメディア用の UDisks2 と KDE アプリを追加した。
+M46 全体(デスクトップ入りイメージ/ISO、実機 GPU、Plasma 6.6/PLM)は次の増分。
+
+- [x] **UDisks2 スタック** — `libatasmart 0.19`、`libblockdev 3.2.2`
+  (part / fs / loop / swap / mdraid / crypto / nvme)、`udisks2 2.10.2`。
+  UDisks2 は暗号・NVMe・mdraid プラグインを必須とするため、
+  `cryptsetup 2.8.8`(OpenSSL backend、内蔵 Argon2)、`lvm2 2.03.44`
+  (libdevmapper)、`libnvme 1.16.2`、`json-c 0.19`、`keyutils 1.6.3`、
+  `libbytesize 2.12` を追加した。`/usr/lib64` 問題を避けるため、各レシピで
+  `--libdir=/usr/lib` を明示
+- [x] **UDisks2 の起動確認** — chroot で `org.freedesktop.UDisks2` の
+  D-Bus activation が成功(`StartServiceByName` → 1)し、`udisksctl status` が
+  応答することを確認。`plasma-meta` に `udisks2` を追加
+- [x] **Ark** — `libarchive 3.8.11` を追加し、Ark 25.04.3 をビルド。
+  KF6DocTools はツリーに無いため、Ark の CMake から DocTools 必須指定と
+  `doc/` を外してビルド(アプリ本体には影響なし)
+- [x] **Kate** — Kate 25.04.3 + KF6TextEditor 6.18.0 / QtSpeech 6.8.5。
+  DocTools は optional のためそのままビルド
+- [x] **Gwenview** — `exiv2 0.28.9`、`lcms2 2.16`、`kImageAnnotator 0.7.2`、
+  `kColorPicker 0.3.1` を追加。後者 2 つはタグが Qt5 既定のため、
+  Qt6 対応 master スナップショットを `BUILD_WITH_QT6=ON` でビルド
+- [x] **Okular** — `poppler 25.04.0`(Qt6 frontend のみ、LCMS/OpenJPEG/
+  TIFF/NSS/GPGME 無効)を追加。DocTools / Wallet / Spectre / KExiv2 /
+  DjVu / EPub / Mobipocket / Discount / Phonon / PlasmaActivities / TTS は
+  `FORCE_NOT_REQUIRED_DEPENDENCIES` で無効化
+- [x] **KWalletManager** — 25.04.3(`BUILD_DOC=OFF`)
+- [x] **メタ更新** — `kde-applications` は Konsole / Dolphin / KCalc /
+  Filelight / Kate / Ark / Gwenview / Okular / KWalletManager の 9 アプリ、
+  `plasma-meta` は UDisks2 を含む。r2 に更新
+- [x] **確認** — Kate / Ark / Gwenview / Okular / KWalletManager の
+  `--version` と `QT_QPA_PLATFORM=offscreen` 起動を確認
+- [x] **デスクトップ入り検証イメージ** — `/var/tmp/zignos-m46.img`
+  (BIOS/MBR、16 GiB sparse、実使用 8.8 GiB)を `/mnt` から生成。QEMU で
+  GRUB → OpenRC → tty1 PAM ログイン → `startplasma-wayland`(kms_swrast)を
+  実行し、壁紙・パネル、Kate / Ark / Gwenview / Okular / KWalletManager、
+  `udisksctl status`(vda / sr0)を確認。開発ツールを含む検証用
+- [x] **クリーンなデスクトップイメージ** — stage3 r15 の root に
+  `plasma-meta` / `kde-applications` を binpkg からインストールし
+  (291 パッケージ、ビルドツールなし)、`/var/tmp/zignos-m46-clean.img`
+  (BIOS/MBR、10 GiB sparse、実使用 6.4 GiB)を生成。QEMU で壁紙・パネル・
+  時計、Kate / Ark / Dolphin、`udisksctl status` を確認。クリーン root で初めて
+  見つかった実行時依存の欠落(libltdl、xwayland、xkbcomp、DejaVu、
+  breeze-icons、frameworkintegration、kglobalacceld、qttools、
+  kunitconversion、lm-sensors、mpdecimal)をレシピに反映し、
+  3,582 ELF ファイルの未解決 soname が 0 になったことを確認
+- [x] **shared-mime-info** — MIME データベースが無く KService が
+  `Service type not found` を出していたため、`shared-mime-info 2.4` を追加。
+  `kservice` から依存し、post_install で `update-mime-database` を実行。
+  Dolphin がファイル種別とアイコンを表示することを確認
+- [x] **日本語フォント** — IPAex Gothic / Mincho を `ipaex-fonts` として追加し、
+  `plasma-meta` から依存。`fc-match :lang=ja` が IPAexGothic を返し、
+  Kate で日本語ファイルが正しく表示されることを確認
+- [ ] **Spectacle** — OpenCV(core/imgproc)と XCB-util 群を要求するため次の増分へ
+- [ ] **kio-extras** — 任意依存が多いため次の増分へ
+- [ ] **配布用イメージ/ISO、実機 GPU、Plasma 6.6/PLM** — 次の増分
+
+M46 第1増分完了時点で各チャンネル **core 77 + main 98 + desktop 205 = 380** レシピ
+(3 チャンネル合計 1140)。
+
+## M47: Stable / Testing / Unstable の系列分岐(2026-11-21 完了)
+
+- [x] **zpkg のチャンネル安全化** — binpkg の `.meta.json` にチャンネルを記録し、
+  `LoadBinpkg` は選択中チャンネルと異なる binpkg を再利用しない。依存の版が
+  違えば同じレシピ・同じ版でもバイナリは別物になるため。binrepo の index にも
+  channel / recipe digest を含め、同一版でレシピが変わった場合は upgrade で
+  `KindRebuild` にする
+- [x] **カーネル / Mesa** — Stable 6.18.64 LTS、Testing 7.3.5、Unstable 7.4-rc3。
+  Mesa は Stable 26.2.7 / Testing 26.3.1 / Unstable は main snapshot を試したが、
+  QEMU の softpipe で KWin が `sp_find_cached_tile` で落ちたため 26.3.1 に戻した
+- [x] **Testing デスクトップ** — Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 /
+  Gear 26.08.3。QEMU でパネル・壁紙・KRunner・Dolphin・Kate、
+  `udisksctl status`(vda / sr0)を確認し、未解決 soname 0
+- [x] **Unstable デスクトップ** — Gear 26.11.80 beta の 9 アプリをビルド。
+  Qt 6.12 / KF6 6.33 / Plasma 6.9 は Plasma 6.9 と同時に移行するため、
+  現時点では Testing と同じ Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 を使う。
+  KWin の QEMU softpipe 検証は未完了(実 GPU 待ち)
+- [x] **移行修正** — Union / libkexiv2 / libssh / qtkeychain / kholidays /
+  knighttime / Vulkan を追加。Plasma 6.8 の SOVERSION 変更に伴う 6.4 パッケージの
+  再ビルド、空 plasmoid ディレクトリの掃除、`video` / `render` / `shadow`
+  グループ、`unix_chkpwd` の setgid と `/etc/shadow 0640 root:shadow`
+- [x] **stage3 r17** — 57 パッケージ / 978 MiB、sha256
+  `ccc76332b62ae2fb075008ef03f58a66ad5f17d21bbdaff4c0904c61ff6d0192`。
+  QEMU で起動・PAM ログイン・video グループを確認
+
+M47 完了時点で **stable 382(core 77 + main 100 + desktop 205)**、
+**testing・unstable 388(core 77 + main 102 + desktop 209)** レシピ。
+
+## M44: KF6 + KWin + Plasma 最小(2026-11-20 QEMU 実走行)
+
+Qt 6.8.5 / KF6 6.18.0 / Plasma 6.4.5 のデスクトップスタックを実装し、
+QEMU の virtio-gpu 上で `startplasma-wayland` からパネルとデスクトップまで
+起動できることを確認した。詳細は `docs/desktop-kde.md` の第 14 節。
+
+- [x] **Qt / KF6 / Plasma** — qtbase/qtdeclarative/qtwayland/qt5compat/qttools/
+  qtpositioning/qtlocation/qtsensors/qtshadertools、ECM と KF6 6.18 の
+  依存一式、Plasma 6.4.5 の KWin / plasma-workspace / plasma-desktop /
+  plasma-integration / breeze / systemsettings / kscreenlocker /
+  kactivitymanagerd などを追加。stable の Plasma は Qt 6.8 LTS で動く
+  6.4.5 に固定した(6.6 系は Qt 6.10 / KF6 6.22 要求)
+- [x] **PAM ログイン** — `linux-pam` を `desktop/` から `core/` へ移動し、
+  shadow を `--with-libpam` で再ビルド(4.20.2-r2)。`/etc/pam.d` の
+  login/su/passwd/chsh/chfn/newusers/chpasswd と system-auth を追加。
+  コンソールログインが elogind セッション(Seat=seat0)になり、KWin が
+  DRM を取得できるようになった
+- [x] **Xwayland / XKB** — Xwayland 24.1.9、xkbcomp 1.4.7、libXfont2 2.0.7、
+  libfontenc 1.1.8、libxshmfence 1.3.3 を追加。ksmserver は Wayland でも
+  xcb QPA を強制するため Xwayland が必須。Xwayland は xkbcomp 無しでは
+  起動直後に落ちる
+- [x] **Mesa の DRI ドライバ** — Mesa 26 は `-Dplatforms=wayland` だけでは
+  DRI megadriver (`dril`) をビルドしない。`platforms=wayland,x11` と
+  `gallium-drivers=virgl,softpipe` にして `virtio_gpu_dri.so` /
+  `kms_swrast_dri.so` / `swrast_dri.so` を導入した
+- [x] **kactivitymanagerd** — plasmashell の起動に必須。無いと
+  `Aborting shell load: The activity manager daemon is not running` で終了する
+- [x] **kcminit の回避** — kcm_style の phase 0 フックが krdb の xrdb 呼び出しで
+  戻らず startplasma が停止するため、`kcm_style_init.so` をインストールしない
+  (style KCM 自体は System Settings で利用可能)。恒久修正は M45
+- [x] **QEMU 検証** — 36G MBR イメージ / virtio-vga / TCG / noapic。
+  tty1 の PAM ログイン → `dbus-run-session -- startplasma-wayland` →
+  KWin (DRM) → Xwayland → ksmserver → plasmashell を起動し、QMP
+  `screendump` でパネル(ランチャー / タスクマネージャー / トレイ / 時計)と
+  デスクトップを確認。GPU はソフトウェア GL (`kms_swrast`)
+- [x] **WiFi 実機対応** — 実機の Intel Wireless-AC 8260 (`8086:24f3`)で
+  NetworkManager から WiFi に繋げない問題を調査。カーネル設定には
+  `CONFIG_IWLWIFI=m` / `CONFIG_IWLMVM=m` があり、原因は stage3 に
+  **linux-firmware と wpa_supplicant が入っていない**ことだった。
+  `main/networkmanager-wifi` メタ(NetworkManager + wpa_supplicant + iw +
+  linux-firmware)を追加し、install.md の手順とトラブルシューティングを更新。
+  linux r5 で WiFi ドライバの設定アサートも追加
+- [x] **stage3 r13(2026.11.20-alpha)** — M44 と PAM 対応を含む 55 パッケージ /
+  976 MiB。`linux-pam` と `/etc/pam.d` を同梱。2026-11-20 に生成・展開検証済み
+- [x] **M45 へ送ったもの** — kirigami-addons(kickoff)、plasma-pa(音量)、
+  壁紙パッケージ、Plasma Login Manager、PipeWire/WirePlumber、Xwayland の GLX、
+  kcm_style の xrdb 修正。PLM は 6.6 へ延期し、SDDM 0.21 はレシピのみ用意
+
 ## M42: KDE Plasma 6 (Wayland) デスクトップ設計(メタ分離・3段階チャンネル)(2026-11-19)
 
 最初のデスクトップ環境として KDE Plasma 6 を Wayland で導入するための設計調査。
-`desktop/` は 0 パッケージのまま、依存・OpenRC 統合・PoC 手順を確定した。
+M42 時点の `desktop/` は 0 パッケージで、依存・OpenRC 統合・PoC 手順を確定した。
 
 - [x] **設計メモ** — `docs/desktop-kde.md`。目標/非目標、バージョン固定、
   アーキテクチャ、依存インベントリ、OpenRC/PAM、QEMU PoC、フェーズ計画、リスク
@@ -212,7 +415,8 @@ Portage(emerge)風のフェーズ行を入れた。
   OpenRC では elogind が必須で、seatd との併用はしない
 - [x] **PAM の課題** — 現在の shadow / util-linux / openssh / sudo は PAM 無効。
   PoC では PAM を `desktop/` に限定し、製品化時に `core` へ昇格して
-  認証系を再ビルドする方針を記録
+  認証系を再ビルドする方針を記録。**M44 で `linux-pam` を core へ移し、
+  shadow を PAM 対応にした**(SSH/doas の回帰テストは M45)
 - [x] **カーネル** — DRM/KMS と virtio-gpu、入力は既存。音声(`CONFIG_SND*`)が
   未設定のため、PipeWire の前に HDA/USB/virtio-snd を追加する
 - [x] **QEMU 調査** — QEMU 10.0.13 で `virtio-vga-gl` / `virtio-gpu-gl-pci` /
@@ -225,11 +429,30 @@ Portage(emerge)風のフェーズ行を入れた。
   を `desktop/` に追加。`initscripts` r17 に elogind/polkit の OpenRC サービスと
   polkitd アカウントを追加。VM の chroot でビルド・インストールし、
   `elogind` の起動、`loginctl show-seat seat0`、polkitd の D-Bus 登録を確認
-- [ ] **M43-2: グラフィックス基盤** — Wayland / libinput / libdrm / Mesa /
-  フォント / Qt6
-- [ ] **M43-3: メタレシピ骨格** — `plasma-meta` / `kde-applications`
-- [ ] **M44: KF6 + KWin + Plasma 最小** — QEMU で `startplasma-wayland` を確認
-- [ ] **M45: フル Plasma** — PLM / 音声 / NetworkManager / 電源 / 設定
+- [x] **M43-2: グラフィックス基盤** — `wayland 1.25.0` / `wayland-protocols 1.49` /
+  `libxkbcommon 1.13.2` / `xkeyboard-config 2.45`、`libdrm 2.4.134` /
+  `libevdev 1.13.4` / `mtdev 1.1.7` / `libinput 1.32.0` / `pixman 0.46.4`、
+  `libpng 1.6.59` / `libjpeg-turbo 3.2.1` / `freetype 2.15.0` / `harfbuzz 15.1.0` /
+  `fontconfig 2.18.3` / `dejavu-fonts 2.37`、`libglvnd 1.7.0` + `mesa 26.2.7`
+  (virgl / softpipe、LLVM なし)、`qtbase 6.8.5` / `qtshadertools 6.8.5` /
+  `qtdeclarative 6.8.5` を追加。chroot で EGL 1.5 + OpenGL ES 3.1(softpipe)の
+  コンテキスト生成と、offscreen + software backend での QML 起動
+  (`QML_OK 6.8.5`)を確認
+- [x] **M43-3: メタレシピ骨格** — `plasma-meta`(KWin / plasma-workspace /
+  plasma-desktop / systemsettings / plasma-nm / plasma-pa / powerdevil / PLM など)
+  と `kde-applications`(Dolphin / Konsole / Kate / Ark / Gwenview / Okular /
+  Spectacle / KCalc / Filelight / KWalletManager / kio-extras)を追加。
+  マーカーファイル方式で、中身のコンポーネントは M44 / M45 で追加する
+- [x] **M43 後の修正** — インストール後に `/` が read-only になる問題
+  (`/etc/fstab` の root UUID 不一致で OpenRC の root remount が失敗)。
+  `initscripts` **r18** に `/usr/sbin/zignos-fstab`(マウント情報から fstab を
+  生成)と boot の `root-rw` サービス(ro なら実デバイスで remount + 警告)を
+  追加。stage3 の fstab 雛形と `install.md` / `stage3.md` に注意と復旧手順を
+  記載。QEMU で不正 UUID のまま rw 起動することを確認
+- [x] **M44: KF6 + KWin + Plasma 最小** — QEMU で `startplasma-wayland` を確認
+- [x] **M45: フル Plasma** — 音声(PipeWire/WirePlumber/plasma-pa)、
+  NetworkManager(plasma-nm)、電源(UPower/powerdevil)、設定、KDE アプリ、
+  Xwayland GLX。PLM は Plasma 6.6 以降のため M46 へ
 - [ ] **M46: 配布物** — デスクトップ入りイメージ/ISO、実機 GPU、次期 LTS 移行
 
 ## M41: リリース情報の一元管理(2026-11-19 検証)

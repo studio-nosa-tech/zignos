@@ -37,27 +37,30 @@ ZIGNOS のチャンネルは、ベースのカーネルと KDE デスクトッ�
 
 | チャンネル | Linux | KDE | 性格 |
 |---|---|---|---|
-| `stable` | **6.18 LTS** | Plasma 6.6 LTS / Qt 6.8 LTS / KF6 6.18 / Gear 25.04.3 | 安定・長期サポート |
-| `testing` | **7.3 最新安定** | Plasma 6.8 / Qt 6.11 / KF6 6.32 / Gear 26.08 | 最新安定版 |
-| `unstable` | **7.4-rc / mainline** | Plasma 6.9 dev/beta / Qt 6.12 dev/beta / KF6 master / Gear 26.12 beta | 挑戦的 |
+| `stable` | **6.18.64 LTS** | Qt 6.8.5 LTS / KF6 6.18 / Plasma 6.4.5 / Gear 25.04.3 | 安定・長期サポート |
+| `testing` | **7.3.5 最新安定** | Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 / Gear 26.08.3 | 最新安定版 |
+| `unstable` | **7.4-rc3 mainline** | Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 / Gear 26.11.80 beta / Mesa 26.3.1 | 挑戦的 |
 
-- **Stable** は Linux LTS と KDE LTS を固定する。長期サポートと保守性を優先する
-- **Testing** は Linux / KDE の最新安定版(またはそれに準ずるもの)を採用する
-- **Unstable** は Testing よりさらに新しく、RC / beta / mainline / git snapshot を含む
+- **Stable** は Linux と Qt の LTS を固定し、Plasma / Gear も一つ前の安定系列に留める
+- **Testing** は Linux / Qt / KF6 / Plasma / Gear の最新安定版を採用する
+- **Unstable** は Testing よりさらに新しく、RC / beta / mainline / git snapshot を含む。
+  KF6 6.33 / Plasma 6.9 / Qt 6.12 は Plasma 6.9 と同時に移行する前提のため、
+  この3つだけは Testing と同じ 6.32 / 6.8.3 / 6.11.3 に据え置き、
+  Plasma 6.9 の公開後にまとめて昇格させる。Mesa main snapshot も、
+  QEMU の softpipe で KWin が `sp_find_cached_tile` で落ちたため
+  Testing と同じ 26.3.1 にフォールバックした(実 GPU での再検証待ち)
 - 新機能・新バージョンは Unstable → Testing → Stable の順に昇格する
 - Stable は LTS ブランチのため、Testing の最新版をそのまま入れるのではなく、
   検証済みの修正を LTS へバックポートする。LTS ポイントリリースも
   Unstable / Testing で先行検証した同等の変更を確認してから適用する
-- `core/linux` と `desktop/` はチャンネルで系列が分岐する。その他の
-  `core/` / `main/` は原則共有する
+- `core/linux`、`desktop/mesa`、Qt / KF6 / Plasma / Gear はチャンネルで系列が
+  分岐する。その他の `core/` / `main/` は原則共有する
 - `stable ↔ unstable` の切り替えはカーネル・Qt・KF6・Plasma・Gear の
   大規模更新になる。`zpkg upgrade -p` で差分を確認し、`upgrade_warning` と
   ダウングレード確認を必須にする
-- レシピ数・バージョンがチャンネルで異なり得る。リリースマニフェストの
-  `recipes.per_channel` は将来チャンネル別の値へ拡張する
-
-> 現行ツリーは全チャンネル Linux 7.1.8 / KDE なし。この表は M43 以降の
-> 目標で、カーネルと KDE のレシピ分岐はこれから実装する。
+- レシピ数は stable 382(core 77 / main 100 / desktop 205)、
+  testing と unstable は 388(core 77 / main 102 / desktop 209)。
+  リリースマニフェストの `recipes.per_channel` は将来チャンネル別の値へ拡張する
 
 ## チャンネルの選択
 
@@ -175,6 +178,11 @@ upgrade は計画したパッケージを**すべてビルドしてから**イ�
 - **同じ version+revision のまま内容を変えない**。binpkg のキーは
   name / version / revision / 実効 USE で決まるため、内容だけ変えると
   キャッシュが衝突する。内容を変えたら必ず revision を上げる
+- binpkg には **作成したチャンネル**も記録する。依存の版が違えば同じ版・
+  同じレシピでもバイナリは別物になるため、`zpkg` は選択中チャンネルと
+  異なる binpkg を再利用しない(チャンネルを切り替えたパッケージは
+  ソースから再ビルドされる)。チャンネル情報の無い古い binpkg は
+  stable でのみ使う
 - チャンネル間で版が同じパッケージは `zpkg upgrade` では再インストール
   されない。強制する場合は `zpkg install -f <pkg>`
 - 破壊的変更にはレシピの `upgrade_warning` を書く。主要パッケージ

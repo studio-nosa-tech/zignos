@@ -1,6 +1,6 @@
 # ZIGNOS stage3 tarball リファレンス
 
-現行リリースは **2026.11.19-alpha**(stage3 r12)。
+現行リリースは **2026.11.20-alpha**(stage3 r15)。
 
 ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除いた
 「chroot 可能な最小ベース」です。実機インストールの**既定の方法**であり、
@@ -12,21 +12,27 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 ## 中身
 
 - `zignos-build/base.list` の**依存クロージャ**から linux と grub を除いた
-  **54 パッケージ**(2026-11-19 時点 / 約 977 MiB):
+  **55 パッケージ**(2026-11-20 時点 / 約 976 MiB):
   glibc / gcc / binutils / make / bash / coreutils / tar / gzip / xz / bzip2 /
   pkgconf / busybox / openrc / initscripts / eudev / kmod / gperf / util-linux /
-  shadow / e2fsprogs / kbd / tzdata / inetutils / procps / dosfstools / zpkg /
-  ca-certificates / bubblewrap と、その依存・makedepends
+  **linux-pam** / shadow / e2fsprogs / kbd / tzdata / inetutils / procps /
+  dosfstools / zpkg / ca-certificates / bubblewrap と、その依存・makedepends
+- PAM 対応の `login` と `/etc/pam.d`(login / su / passwd / system-auth /
+  system-login / system-local-login)を同梱。
+  コンソールログインは PAM 経由になる(elogind はデスクトップ導入時に追加)
 - meson / ninja / python3 / go など、ソースビルドに必要なものも含む
 - **含まないもの**: カーネル、initramfs、カーネルモジュール、GRUB、ブート設定、
   ユーザーデータ、キャッシュ、SSH ホスト鍵、machine-id、root パスワード(ロック済み)
 - SSH / DHCP / WiFi / エディタ / man は含まれない(Gentoo 流。chroot 後に
-  `zpkg install` で追加する)
+  `zpkg install` で追加する)。WiFi は `networkmanager-wifi`(NetworkManager +
+  wpa_supplicant + iw + linux-firmware)を推奨
 - 同梱: レシピツリー `/usr/share/zignos/recipes/stable/{core,main,desktop}`、
   `/etc/zpkg/make.conf`(`CHANNEL=stable`)、`/etc/zignos-stage3`(ビルド情報)、
-  空の `/boot`、fstab の雛形
+  空の `/boot`、fstab の雛形(root 行は未記載。
+  `/mnt/zignos/usr/sbin/zignos-fstab /mnt/zignos` で生成するか `blkid` の
+  UUID を記入する。間違った UUID を有効にすると `/` が read-only で起動する)
 - 署名済みツリーでは `recipes.manifest` / `recipes.manifest.sig` も同梱される。
-  現行の r12 は公式署名鍵が未運用のため未署名で、`zpkg sync` には
+  現行の r15 は公式署名鍵が未運用のため未署名で、`zpkg sync` には
   `--allow-unsigned` が必要(詳細は [パッケージ署名と検証](/docs/signing/))
 - zpkg は 0.2.0。r11 以降のビルドでは `provenance.json` と SPDX 2.3
   `sbom.json` が DB に含まれる(詳細は
@@ -36,7 +42,7 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
   (詳細は [リリースチャンネル](channels.md))
 
 > 旧構成(2026-11-17)は 2.1 GiB / 86 パッケージだった。現在は最小ベース化と
-> eudev / tzdata / inetutils / procps の追加を経て 54 パッケージ / 977 MiB。
+> eudev / tzdata / inetutils / procps の追加を経て 55 パッケージ / 976 MiB。
 
 ## 配布
 
@@ -51,9 +57,13 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 build VM(`$ZIGNOS_ROOT` がマウント済み)で:
 
 ```sh
-sudo OUT=/var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz ./make-stage3.sh
-sha256sum /var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz > /var/tmp/zignos-stage3-20261119-r12-x86_64.tar.xz.sha256
+sudo OUT=/var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz ./make-stage3.sh
+sha256sum /var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz > /var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz.sha256
 ```
+
+> **r15 / 2026.11.20-alpha**: 55 パッケージ / 976 MiB、SHA-256
+> `0f54ff44cae3491b77282583bbf326667d1f603bc24116c8283895723feeaac0`。
+> M45 の core 変更(linux-pam r3、initscripts r20)を含む。
 
 `make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、**base.list の依存クロージャ**
 (chroot 内の `zpkg depends` で計算)に無いパッケージ(ツール類)と linux/grub を
@@ -113,7 +123,7 @@ efibootmgr -v
 
 | 形態 | 中身 | 用途 |
 |---|---|---|
-| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(54) | 既定の実機インストール。自分で展開・chroot して完成させる |
+| **stage3**(本ドキュメント) | base.list の依存クロージャ − linux/grub(55) | 既定の実機インストール。自分で展開・chroot して完成させる |
 | **seed**(`make-seed.sh`) | 実行中のフルシステム | 開発者が既存システムを複製・拡張する |
 | **イメージ**(`make-image.sh`) | 起動可能な完成ディスク像(BIOS/UEFI) | dd してすぐ起動する |
 | **installer**(`zignos-install`) | 実行中システムを別ディスクへコピー | USB から起動して内部ディスクへ導入する |
