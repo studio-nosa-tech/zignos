@@ -1,6 +1,6 @@
 # ZIGNOS stage3 tarball リファレンス
 
-現行リリースは **2026.11.20-alpha**(stage3 r15)。
+現行リリースは **2026.11.20-alpha**(stage3 r20)。
 
 ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除いた
 「chroot 可能な最小ベース」です。実機インストールの**既定の方法**であり、
@@ -12,11 +12,11 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 ## 中身
 
 - `zignos-build/base.list` の**依存クロージャ**から linux と grub を除いた
-  **55 パッケージ**(2026-11-20 時点 / 約 976 MiB):
+  **67 パッケージ**(2026-11-21 時点 / 約 1.1 GiB):
   glibc / gcc / binutils / make / bash / coreutils / tar / gzip / xz / bzip2 /
   pkgconf / busybox / openrc / initscripts / eudev / kmod / gperf / util-linux /
   **linux-pam** / shadow / e2fsprogs / kbd / tzdata / inetutils / procps /
-  dosfstools / zpkg / ca-certificates / bubblewrap と、その依存・makedepends
+  dosfstools / zpkg / ca-certificates / bubblewrap / **git** と、その依存・makedepends
 - PAM 対応の `login` と `/etc/pam.d`(login / su / passwd / system-auth /
   system-login / system-local-login)を同梱。
   コンソールログインは PAM 経由になる(elogind はデスクトップ導入時に追加)
@@ -32,17 +32,21 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
   `/mnt/zignos/usr/sbin/zignos-fstab /mnt/zignos` で生成するか `blkid` の
   UUID を記入する。間違った UUID を有効にすると `/` が read-only で起動する)
 - 署名済みツリーでは `recipes.manifest` / `recipes.manifest.sig` も同梱される。
-  現行の r15 は公式署名鍵が未運用のため未署名で、`zpkg sync` には
-  `--allow-unsigned` が必要(詳細は [パッケージ署名と検証](/docs/signing/))
-- zpkg は 0.2.0。r11 以降のビルドでは `provenance.json` と SPDX 2.3
+  現行の r20 は公式署名鍵が未運用のため未署名。stage3 の
+  `/etc/zpkg/sync.conf` は `RECIPEALLOWUNSIGNED=1` を設定している
+  (詳細は [パッケージ署名と検証](/docs/signing/))
+- zpkg は 0.3.1。r11 以降のビルドでは `provenance.json` と SPDX 2.3
   `sbom.json` が DB に含まれる(詳細は
   [再現可能なビルド](reproducibility.md))
-- testing / unstable は同梱されない。全チャンネル入りのレシピ tarball を
-  `zpkg sync` で取り込み、`zpkg channel testing` で切り替える
+- testing / unstable は同梱されない。`/etc/zpkg/sync.conf` が
+  GitHub のレシピリポジトリを指すので、`zpkg sync` で全チャンネルを
+  取得してから `zpkg channel testing` で切り替える
   (詳細は [リリースチャンネル](channels.md))
+- `zpkg sync` は `.zpkg-git` の commit とリモート HEAD を比較し、変更が
+  あるときだけ shallow clone する。レシピ tarball の手動生成は不要
 
 > 旧構成(2026-11-17)は 2.1 GiB / 86 パッケージだった。現在は最小ベース化と
-> eudev / tzdata / inetutils / procps の追加を経て 55 パッケージ / 976 MiB。
+> eudev / tzdata / inetutils / procps / git の追加を経て 67 パッケージ / 約 1.1 GiB。
 
 ## 配布
 
@@ -57,13 +61,13 @@ ZIGNOS の **stage3 tarball** は、カーネルとブートローダーを除�
 build VM(`$ZIGNOS_ROOT` がマウント済み)で:
 
 ```sh
-sudo OUT=/var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz ./make-stage3.sh
-sha256sum /var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz > /var/tmp/zignos-stage3-20261120-r15-x86_64.tar.xz.sha256
+sudo OUT=/var/tmp/zignos-stage3-20261121-r20-x86_64.tar.xz ./make-stage3.sh
+sha256sum /var/tmp/zignos-stage3-20261121-r20-x86_64.tar.xz > /var/tmp/zignos-stage3-20261121-r20-x86_64.tar.xz.sha256
 ```
 
-> **r15 / 2026.11.20-alpha**: 55 パッケージ / 976 MiB、SHA-256
-> `0f54ff44cae3491b77282583bbf326667d1f603bc24116c8283895723feeaac0`。
-> M45 の core 変更(linux-pam r3、initscripts r20)を含む。
+> **r20 / 2026.11.20-alpha**: 67 パッケージ / 約 1.1 GiB、SHA-256
+> `9409ff1920365585d56692c32c2d8ebaab98ae662a7d580dd21d1315a6f8e937`。
+> initscripts r26 / zpkg 0.3.1-r4 / git 2.56.1-r1 を含む。
 
 `make-stage3.sh` は `$ZIGNOS_ROOT` をコピーし、**base.list の依存クロージャ**
 (chroot 内の `zpkg depends` で計算)に無いパッケージ(ツール類)と linux/grub を

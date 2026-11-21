@@ -384,6 +384,30 @@ M48 の binpkg はチャンネル別キャッシュで生成した:
   `video` / `render` / `shadow` / `sddm` グループ、
   `org.freedesktop.DisplayManager.conf` を確認した
 
+## M49: レシピ同期の git 化(2026-11-21)
+
+- [x] **zpkg 0.3.1** — `zpkg sync --git` / `RECIPEGIT=1` を追加。置換先の
+  `.zpkg-git` に commit を記録し、`git ls-remote` のリモート HEAD と比較する。
+  同じなら何も取得せず `Recipe tree is up to date`。変わったときだけ
+  shallow clone して検証後に原子的に置換する。`--branch` / `RECIPEBRANCH`
+  でブランチを指定できる
+- [x] **initscripts r26** — 既定の `/etc/zpkg/sync.conf` を同梱し、
+  `RECIPEURL=https://github.com/studio-nosa-tech/zignos-recipes`、
+  `RECIPEGIT=1`、`RECIPEBRANCH=main`、`RECIPEALLOWUNSIGNED=1` を設定。
+  `/etc/passwd` / `/etc/group` はパッケージで上書きせず、
+  `/usr/share/zignos/base-accounts/` のテンプレートから post_install が
+  不足エントリだけを追記する(既存ユーザーを消さない)
+- [x] **git を base に追加** — `base.list` に `git`。git recipe は
+  `NO_INSTALL_HARDLINKS=1` で builtin を symlink にし、hardlink/copy による
+  約 3 GiB の重複を避ける
+- [x] **stage3 r20** — 67 パッケージ / 約 1.1 GiB、sha256
+  `9409ff1920365585d56692c32c2d8ebaab98ae662a7d580dd21d1315a6f8e937`。
+  QEMU で起動し、git 2.56.1-r1 / zpkg 0.3.1-r4 / sync.conf /
+  base-accounts / sddm グループを確認した
+- [ ] **private リポジトリ** — `zignos-recipes` は現在 private。既定 URL を
+  使う stage3 では git の credential helper か SSH 鍵が必要。一般配布時は
+  リポジトリの公開、または read-only トークンの配布方法を決める
+
 ## M44: KF6 + KWin + Plasma 最小(2026-11-20 QEMU 実走行)
 
 Qt 6.8.5 / KF6 6.18.0 / Plasma 6.4.5 のデスクトップスタックを実装し、
