@@ -22,14 +22,14 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
   (video/render/shadow ほかの標準グループ)と shadow r3(unix_chkpwd の setgid、
   `/etc/shadow` の `root:shadow 0640`)を反映し、QEMU で起動・PAM ログイン・
   video グループを確認した。レシピツリーは **stable 382(core 77 + main 100 + desktop 205)/
-  testing・unstable 388(core 77 + main 102 + desktop 209)**
+  testing・unstable 389(core 77 + main 102 + desktop 210)**
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → eudev 3.3.0 → serial/VGA ログイン(shadow / PAM)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系・HDA/USB/virtio-snd 音声はモジュール、GPU/WiFi/追加 NIC もモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
 - NetworkManager 1.58.1 は main から任意導入。polkit 認証を有効化し、`zpkg install plasma-nm` で KDE のトレイ/KCM から操作できる。WiFi は `networkmanager-wifi`
 - 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)を main/ から任意インストール。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
 - サービス: ベースが有効化するのは udev(eudev)/ console(ttyS0)/ console-vga(tty1) のみ。mdev はフォールバックとして同梱するが無効。デスクトップでは dbus/elogind/polkit を default で有効化し、UPower は専用の OpenRC サービス、PipeWire/WirePlumber は Plasma の XDG autostart から起動する
-- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 100–102 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui、M46 のストレージ/グラフィックスライブラリ、M47 の Vulkan / libssh / qtkeychain)があり、任意インストール。desktop/ は 205–209 パッケージ
+- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 100–102 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui、M46 のストレージ/グラフィックスライブラリ、M47 の Vulkan / libssh / qtkeychain)があり、任意インストール。desktop/ は 205–210 パッケージ
 - zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ・レシピ同期(`zpkg sync`)・依存アトム解決(バージョン制約 / provides / conflicts / 逆依存 / USE 制約)・Ed25519 署名(index / レシピ manifest / ロールバック・期限)・bubblewrap ビルド隔離(ro root / namespace / capability / network)・再現可能ビルド(SOURCE_DATE_EPOCH / ビルドログ / provenance / SPDX 2.3 SBOM / `--repro-check`)・リリースチャンネル(stable/testing/unstable)・upgrade の差分表示/全ビルド後インストール/整合性チェック・リリースマニフェスト(ビルドごとの release.json)
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`

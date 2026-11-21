@@ -34,7 +34,7 @@ zpkg sync
 zpkg sync --git --from https://github.com/studio-nosa-tech/zignos-recipes
 ```
 
-private リポジトリの場合は git の credential helper か SSH 鍵が必要です。
+既定のリポジトリは public のため未認証で取得できます。private の場合は git の credential helper か SSH 鍵が必要です。
 
 ## カーネルとデスクトップ(KDE)のチャンネル方針
 
@@ -65,7 +65,7 @@ ZIGNOS のチャンネルは、ベースのカーネルと KDE デスクトッ�
   大規模更新になる。`zpkg upgrade -p` で差分を確認し、`upgrade_warning` と
   ダウングレード確認を必須にする
 - レシピ数は stable 382(core 77 / main 100 / desktop 205)、
-  testing と unstable は 388(core 77 / main 102 / desktop 209)。
+  testing と unstable は 389(core 77 / main 102 / desktop 210)。
   リリースマニフェストの `recipes.per_channel` は将来チャンネル別の値へ拡張する
 
 ## チャンネルの選択
