@@ -1,7 +1,7 @@
 # KDE Plasma 6 (Wayland) デスクトップ設計
 
-- 状態: **M44 完了(2026-11-20)** — KF6 6.18 / Plasma 6.4.5 / KWin を QEMU で起動確認
-- 対象: `desktop/` カテゴリ(現在 205 レシピ。うちメタ 2)
+- 状態: **M50 完了(2026-11-21)** — Spectacle / kio-extras を全チャンネルに追加
+- 対象: `desktop/` カテゴリ(現在 stable 211 / testing・unstable 220 レシピ。うちメタ 2)
 - 前提: OpenRC、zpkg、ソースビルド、stage3 は CLI の最小ベースのまま
 
 ZIGNOS に最初のデスクトップ環境として KDE Plasma 6 を Wayland で導入するための
@@ -934,3 +934,63 @@ M48 の initscripts r25 / shadow r3 を含む stage3 r18 を生成した。
 `85f5329a28301f094c228057f1c4e556ed95ab36a3e2867bd6aab853f333d329`。
 QEMU で起動し、PAM の root ログイン、`video` / `render` / `shadow` /
 `sddm` グループ、`org.freedesktop.DisplayManager.conf` を確認した。
+
+## M50: Spectacle / kio-extras
+
+M46 で保留した Spectacle と kio-extras を追加した。Spectacle は
+Plasma のリリースに含まれるため stable 6.4.5 / testing・unstable 6.8.3、
+kio-extras は KDE Gear なので 25.04.3 / 26.08.3 / 26.11.80 を使う。
+
+### Spectacle
+
+- **stable 6.4.5** — `OpenCV 4.14.0` の core / imgproc のみを要求する。
+  OpenCV は `BUILD_LIST=core,imgproc`、コーデック/GUI/Python/IPP 無効で
+  最小構成にする。Qt 6.8.5 / KF6 6.18 でビルド。メイン target も
+  `KF6::PrisonScanner` をリンクするため、Prison 6.18 を scanner 有効で
+  再ビルドし、ZXing-cpp 1.4.0(BitMatrix / MultiFormatWriter)を追加する。
+  テストは `BUILD_TESTING=OFF` では無効化されないため、CMakeLists の
+  `add_subdirectory(tests)` を `if(BUILD_TESTING)` で囲む
+- **testing / unstable 6.8.3** — OpenCV は不要になり、代わりに
+  `KQuickImageEditor 0.7.0.1` と `Tesseract 5.5.4` を要求する。
+  KQuickImageEditor は `Highway 1.4.0` を使う。OCR 用に
+  `tessdata`(tessdata_fast の eng / jpn / jpn_vert / osd)を追加し、
+  Tesseract は `-DTESSDATA_PREFIX=/usr/share` で
+  `/usr/share/tessdata` を既定のデータ位置にする
+- **PrisonScanner** — Spectacle は `KF6::PrisonScanner` を要求する。
+  Prison は ZXing が見つからないと scanner をビルドしないため、
+  stable は Prison 6.18 + ZXing-cpp 1.4.0、testing / unstable は
+  Prison 6.32 + ZXing-cpp 3.1.1 を `WITH_MULTIMEDIA=ON` でビルドする。
+  stable の Spectacle 6.4.5 はテスト target も scanner をリンクするため、
+  テストを `BUILD_TESTING` でガードする
+- **録画** — KPipeWire は FFmpeg / libva を要求する。`ffmpeg 8.0.1` を
+  `--disable-autodetect --disable-programs` で共有ライブラリのみ、
+  `libva 2.24.1` を DRM/Wayland バックエンドで追加した。ソフトウェア
+  VP8/VP9/H.264 エンコーダ(libvpx / openh264)は未導入のため、録画は
+  VAAPI のある GPU か、エンコーダ追加後に利用する
+
+### kio-extras
+
+stable 25.04.3 / testing 26.08.3 / unstable 26.11.80。`BUILD_DOC=OFF`、
+`WITH_LIBPROXY=OFF` でビルドする。追加される worker は archive / fish /
+info / man / thumbnail / recentlyused / activities / 検索など。
+Samba / MTP / AFC / NFS はライブラリが無いため無効。testing / unstable は
+libssh があるため SFTP worker もビルドする。stable は KF6 の DNSSD が
+必須なので `kdnssd 6.18.0` を追加した。
+
+### ビルド確認
+
+testing では Spectacle 6.8.3-r2 と kio-extras 26.08.3-r2 をビルド・
+インストールし、`spectacle --version`、`ldd` の KPipeWire /
+PrisonScanner / Tesseract / ZXing、worker の配置を確認した。
+stable も Spectacle 6.4.5-r2 と kio-extras 25.04.3-r1 をビルド・
+インストールし、`spectacle --version` 6.4.5、OpenCV core/imgproc /
+PrisonScanner のリンク、archive / fish / info / man / thumbnail の
+worker を確認した。GUI での撮影・録画・OCR 操作は実 GPU 環境で確認する。
+
+`kde-applications` は Spectacle と kio-extras を含む 11 アプリになった
+(stable r3、testing / unstable r4)。
+
+### レシピ数(M50)
+
+stable は **core 77 + main 100 + desktop 212 = 389**、
+testing / unstable は **core 77 + main 102 + desktop 220 = 399**。

@@ -5,32 +5,32 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 [README.md](../README.md) の「ステータス」も参照。
 
 > 各マイルストーン節の数値・構成は**その時点の記録**。パッケージ数やベース構成は
-> 以後のマイルストーンで変わっている(現在は M47 の節と下の「現在のシステム」が正)。
+> 以後のマイルストーンで変わっている(現在は M50 の節と下の「現在のシステム」が正)。
 
 ## 現在のシステム(2026-11-21)
 
-- **GUI: M47 完了** — Stable / Testing / Unstable の系列を分岐。Stable は
+- **GUI: M50 完了** — Stable / Testing / Unstable の系列を分岐。Stable は
   Linux 6.18.64 LTS / Qt 6.8.5 LTS / KF6 6.18 / Plasma 6.4.5 / Gear 25.04.3 /
   Mesa 26.2.7、Testing は Linux 7.3.5 / Qt 6.11.3 / KF6 6.32 / Plasma 6.8.3 /
   Gear 26.08.3 / Mesa 26.3.1、Unstable は Linux 7.4-rc3 / Gear 26.11.80 beta。
   Qt 6.12 / KF6 6.33 / Plasma 6.9 は Plasma 6.9 と同時に移行する。
   Testing デスクトップは QEMU でパネル・壁紙・KRunner・Dolphin・Kate・
-  UDisks2 まで確認し、未解決 soname 0
+  UDisks2 まで確認し、未解決 soname 0。M50 で Spectacle と kio-extras を追加
   (設計・実装結果: `docs/desktop-kde.md`)
-- **base.list 37 トップレベル**。**stage3 r17 は 57 パッケージ / 978 MiB**(2026.11.21-alpha、
-  sha256 `ccc76332b62ae2fb075008ef03f58a66ad5f17d21bbdaff4c0904c61ff6d0192`)。initscripts r23
-  (video/render/shadow ほかの標準グループ)と shadow r3(unix_chkpwd の setgid、
-  `/etc/shadow` の `root:shadow 0640`)を反映し、QEMU で起動・PAM ログイン・
-  video グループを確認した。レシピツリーは **stable 382(core 77 + main 100 + desktop 205)/
-  testing・unstable 389(core 77 + main 102 + desktop 210)**
+- **base.list 38 トップレベル**。**stage3 r20 は 67 パッケージ / 約 1.1 GiB**(2026.11.21-alpha、
+  sha256 `9409ff1920365585d56692c32c2d8ebaab98ae662a7d580dd21d1315a6f8e937`)。initscripts r26
+  (`/etc/zpkg/sync.conf` と base-accounts)、zpkg 0.3.2(自己更新のソース同梱・
+  新規依存の先行導入)、git 2.56.1-r1 を反映し、QEMU で起動・PAM ログインを確認した。レシピツリーは
+  **stable 389(core 77 + main 100 + desktop 212)/
+  testing・unstable 399(core 77 + main 102 + desktop 220)**
 - 起動: BIOS/MBR または UEFI/GPT → GRUB 2.14 → kernel 7.1.8 + initramfs(busybox) → OpenRC 0.64.1 → eudev 3.3.0 → serial/VGA ログイン(shadow / PAM)
 - カーネル: x86_64_defconfig + `x86_64-generic.config`(起動系・HDA/USB/virtio-snd 音声はモジュール、GPU/WiFi/追加 NIC もモジュール)。root は initramfs が `root=UUID=` で解決
 - ネットワーク: **ベースには含まない**(Gentoo 流の opt-in)。`zpkg install dhcpcd openssh` の後 `rc-update add dhcpcd boot` / `rc-update add sshd default`
 - NetworkManager 1.58.1 は main から任意導入。polkit 認証を有効化し、`zpkg install plasma-nm` で KDE のトレイ/KCM から操作できる。WiFi は `networkmanager-wifi`
 - 無線: wpa_supplicant 2.12 + iw(libnl、D-Bus 制御 IF)を main/ から任意インストール。WiFi ドライバはカーネルモジュール、firmware は `main/linux-firmware`
 - サービス: ベースが有効化するのは udev(eudev)/ console(ttyS0)/ console-vga(tty1) のみ。mdev はフォールバックとして同梱するが無効。デスクトップでは dbus/elogind/polkit を default で有効化し、UPower は専用の OpenRC サービス、PipeWire/WirePlumber は Plasma の XDG autostart から起動する
-- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 100–102 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui、M46 のストレージ/グラフィックスライブラリ、M47 の Vulkan / libssh / qtkeychain)があり、任意インストール。desktop/ は 205–210 パッケージ
-- zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ・レシピ同期(`zpkg sync`)・依存アトム解決(バージョン制約 / provides / conflicts / 逆依存 / USE 制約)・Ed25519 署名(index / レシピ manifest / ロールバック・期限)・bubblewrap ビルド隔離(ro root / namespace / capability / network)・再現可能ビルド(SOURCE_DATE_EPOCH / ビルドログ / provenance / SPDX 2.3 SBOM / `--repro-check`)・リリースチャンネル(stable/testing/unstable)・upgrade の差分表示/全ビルド後インストール/整合性チェック・リリースマニフェスト(ビルドごとの release.json)
+- 運用: ベースは toolchain + coreutils + zpkg + tzdata + eudev + inetutils/procps。main/ には 100–102 パッケージ(エディタ / SSH / man / git / curl / wget / doas、M30 の CLI ツール、M31 の GnuPG・cron・firewall・デバッガ等、M34 の NetworkManager/nmtui、M46 のストレージ/グラフィックスライブラリ、M47 の Vulkan / libssh / qtkeychain)があり、任意インストール。desktop/ は 211–220 パッケージ
+- zpkg: DB schema 2・world/upgrade・USE フラグ(package.use/IUSE)・フック(ldconfig 自動)・トランザクション・slots・binpkg リポジトリ・レシピ同期(`zpkg sync`)・依存アトム解決(バージョン制約 / provides / conflicts / 逆依存 / USE 制約)・Ed25519 署名(index / レシピ manifest / ロールバック・期限)・bubblewrap ビルド隔離(ro root / namespace / capability / network)・再現可能ビルド(SOURCE_DATE_EPOCH / ビルドログ / provenance / SPDX 2.3 SBOM / `--repro-check`)・リリースチャンネル(stable/testing/unstable)・upgrade の差分表示/新規依存の先行導入/全ビルド後インストール/整合性チェック・リリースマニフェスト(ビルドごとの release.json)
 - bootstrap: stage0/1(cross toolchain、メンテナ専用)→ stage2 フェーズ1(bootstrap core)→ **フェーズ2(base.list 全量)**。/usr は完全に zpkg 管理
 - リリースモデル: **ローリングリリース**(design-bootstrap.md)。更新は `zpkg upgrade` と `build-system.sh`
 
@@ -84,8 +84,13 @@ M2 以降の各節は**実走行の記録**(実走行で判明した修正を含
 | M44 | KF6 + KWin + Plasma 最小(Xwayland / kactivitymanagerd / PAM login) | 完了(2026-11-20 QEMU 実走行) | - |
 | M45 | フル Plasma(音声 / NetworkManager / 電源 / アプリ / GLX) | 完了(2026-11-20 QEMU 実走行) | - |
 | M46 | 配布物(イメージ/ISO/実機/LTS 移行)+ UDisks2 / KDE アプリ | 進行中(2026-11-20 UDisks2・アプリ拡張まで) | - |
+| M47 | チャンネル別デスクトップスタック | 完了(2026-11-21 QEMU 検証) | - |
+| M48 | SDDM / Plasma Login Manager | 完了(2026-11-21、greeter の実 GPU 目視のみ残り) | - |
+| M49 | レシピ同期の git 化 | 完了(2026-11-21) | - |
+| M50 | Spectacle / kio-extras | 完了(2026-11-21) | - |
+| M51 | zpkg の自己更新と新規依存の自動導入 | 完了(2026-11-21) | - |
 
-次の候補: **M46 の残り(デスクトップ入りイメージ/ISO・実機 GPU・Plasma 6.6 LTS 移行/PLM・Spectacle/kio-extras)** / UEFI での起動確認と実機検証 / リリースマニフェストの CI 連携 / ストレージ系(LUKS/LVM/XFS/Btrfs) / 公式署名鍵の運用と binpkg リポジトリの公開 / 最小依存ビルドルート / resource limit / SAT solver(複数バージョン・スロットを含む完全解)。
+次の候補: **M48 の残り(実 GPU での greeter 目視)** / M47 の残り(実 GPU での Unstable 検証・Qt 6.12 / Plasma 6.9 移行・Mesa main) / 配布用 ISO・UEFI / 実機 GPU・WiFi / リリースマニフェストの CI 連携 / ストレージ系(LUKS/LVM/XFS/Btrfs) / 公式署名鍵の運用と binpkg リポジトリの公開 / 最小依存ビルドルート / 完全な固定ビルドルート / resource limit / SAT solver(複数バージョン・スロットを含む完全解)。
 
 ## M25: stage3 tarball(2026-11-17 完走)
 
@@ -306,8 +311,8 @@ M46 全体(デスクトップ入りイメージ/ISO、実機 GPU、Plasma 6.6/PL
 - [x] **日本語フォント** — IPAex Gothic / Mincho を `ipaex-fonts` として追加し、
   `plasma-meta` から依存。`fc-match :lang=ja` が IPAexGothic を返し、
   Kate で日本語ファイルが正しく表示されることを確認
-- [ ] **Spectacle** — OpenCV(core/imgproc)と XCB-util 群を要求するため次の増分へ
-- [ ] **kio-extras** — 任意依存が多いため次の増分へ
+- [ ] **Spectacle** — OpenCV(core/imgproc)と XCB-util 群を要求するため次の増分へ(M50 で stable 6.4.5 + OpenCV を追加済み)
+- [ ] **kio-extras** — 任意依存が多いため次の増分へ(M50 で 25.04.3 を追加済み)
 - [ ] **配布用イメージ/ISO、実機 GPU、Plasma 6.6/PLM** — 次の増分
 
 M46 第1増分完了時点で各チャンネル **core 77 + main 98 + desktop 205 = 380** レシピ
@@ -407,6 +412,62 @@ M48 の binpkg はチャンネル別キャッシュで生成した:
 - [ ] **private リポジトリ** — `zignos-recipes` は現在 private。既定 URL を
   使う stage3 では git の credential helper か SSH 鍵が必要。一般配布時は
   リポジトリの公開、または read-only トークンの配布方法を決める
+
+## M50: Spectacle / kio-extras(2026-11-21)
+
+M46 から残していた Spectacle と kio-extras を全チャンネルに追加した。
+
+- [x] **Spectacle stable 6.4.5** — OpenCV 4.14.0 を core/imgproc のみでビルド。
+  Qt 6.8 / KF6 6.18 / Plasma 6.4.5 の API に合わせる。`KF6::PrisonScanner` の
+  ため Prison 6.18 を scanner 有効で再ビルドし、ZXing-cpp 1.4.0
+  (BitMatrix / MultiFormatWriter)を追加
+- [x] **Spectacle testing / unstable 6.8.3** — Qt 6.11 / KF6 6.32 用。
+  KQuickImageEditor 0.7.0.1(Highway 1.4.0 使用)と Tesseract 5.5.4 /
+  Leptonica 1.87.0 を追加。Prison 6.32 は Spectacle が要求する
+  `KF6::PrisonScanner` のため ZXing-cpp 3.1.1 と `WITH_MULTIMEDIA=ON` で再ビルド
+- [x] **OCR データ** — tessdata_fast の eng / jpn / jpn_vert / osd を
+  `tessdata` として追加。`tesseract --list-langs` で確認
+- [x] **kio-extras** — stable 25.04.3 / testing 26.08.3 / unstable 26.11.80。
+  archive / fish / info / man / thumbnail / recentlyused / 検索などの worker を
+  インストール。Samba / MTP / AFC / NFS / libproxy は未導入のため無効。
+  testing / unstable は libssh があるため SFTP もビルド
+- [x] **KPipeWire の録画依存** — FFmpeg 8.0.1(共有ライブラリのみ、
+  `--disable-autodetect` で外部コーデック無効)と libva 2.24.1
+  (DRM/Wayland)を追加。KPipeWire 6.4.5 / 6.8.3 が configure を通る
+- [x] **ビルド確認** — testing / unstable は Spectacle 6.8.3-r2 と
+  kio-extras r2 をビルド・インストールし、`spectacle --version` と `ldd` で
+  KPipeWire / PrisonScanner / Tesseract / ZXing の解決を確認。
+  stable も Spectacle 6.4.5-r2 と kio-extras 25.04.3-r1 をビルド・
+  インストールし、OpenCV core/imgproc と PrisonScanner のリンク、
+  archive / fish / info / man / thumbnail などの worker 配置を確認した
+- [x] **メタ** — `kde-applications` に Spectacle / kio-extras を追加
+  (stable r3、testing / unstable r4)
+- 残り: 実機 GPU での撮影・録画・OCR の GUI 操作確認。ソフトウェア
+  VP8/VP9/H.264 エンコーダ(libvpx / openh264)は未導入のため、
+  VAAPI の無い環境では録画エンコーダを追加する必要がある
+
+レシピ数: stable **389**(core 77 + main 100 + desktop 212)、
+testing / unstable **399**(core 77 + main 102 + desktop 220)。
+
+## M51: 自己更新と新規依存の自動導入(2026-11-21)
+
+- [x] **zpkg 0.3.2** — `zpkg` レシピがソースアーカイブ
+  `zignos-zpkg-0.3.2.tar.xz` を recipe ディレクトリに同梱し、
+  bootstrap 専用の `/sources/zignos-zpkg` が無い通常システムでも
+  自己更新をビルドできるようにした。0.3.1 から 0.3.2 への
+  `zpkg upgrade zpkg` を chroot で確認し、0.3.2 への置き換えと
+  整合性チェックが成功した
+- [x] **新規依存の先行インストール** — `zpkg upgrade` は計画の
+  `KindInstall`(新しく必要になった依存)を先にビルド・インストールし、
+  その後でアップグレード対象を全ビルド→インストールする。新しい
+  makedepends を必要とするパッケージのビルドが、依存未導入で失敗しない。
+  合成パッケージ consumer 0.9→1.0 + newtool と、initscripts r27 の
+  git 依存で確認した
+- [x] **initscripts r27** — 既定の `/etc/zpkg/sync.conf` が git モードの
+  ため、`git` を initscripts の依存に追加。0.3.2 の新規依存導入で
+  git が自動インストールされることを確認
+- 0.2.0 → 0.3.0 の更新は既知の非対応経路として扱い、修正しない
+  (ユーザー指示)。今後の 0.3.x 以降の更新を対象にする
 
 ## M44: KF6 + KWin + Plasma 最小(2026-11-20 QEMU 実走行)
 
