@@ -223,7 +223,12 @@ chroot するため、stage3 のディレクトリ chroot でもサンドボッ�
   SOURCE_DATE_EPOCH にし、AccessTime/ChangeTime をゼロにする。所有者・モード・
   内容・順序はビルドのまま(setuid 等を壊さない)
 - **work dir** — `build/<name>-<version>[-rN][-opts]`。バージョン間で HOME /
-  GOCACHE / GOPATH を共有しない。`--clean` は work 全体を削除する
+  GOCACHE / GOPATH を共有しない。`--clean` は work 全体を削除する。既定では
+  インストール成功後に現在の work dir を削除し、同じパッケージの古い work dir は
+  新しいビルドの成功時に削除する(`KEEP_WORKDIR=1` で現在の work dir を残す)
+- **ビルドキャッシュ** — 既定では binpkg を作らず、ビルドに使ったソースアーカイブも
+  成功後に削除する(`BUILD_BINPKG=1` / `KEEP_SOURCES=1` で残す)。古い binpkg は
+  新しいビルドの成功時に削除する
 - **ビルドログ** — `$ZPKG_CACHE/logs/<base>.log` に既定で保存。ヘッダに
   package / recipe / recipe digest / epoch / sandbox / network / started /
   build script を書き、stdout/stderr を tee する。失敗時も残る
