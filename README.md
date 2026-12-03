@@ -87,6 +87,12 @@ zpkg recover           # 中断されたトランザクションの修復
 - [design-bootstrap.md](docs/design-bootstrap.md) — bootstrap 設計(seed 方式・ローリングリリース・base.list)
 - [env.md](docs/env.md) — 開発環境構築ガイド + ビルド VM の運用メモ
 
+## コミュニティ
+
+- [Discord](https://discord.gg/YSVZM5jH75) — 短い質問・雑談
+- [フォーラム (GitHub Discussions)](https://github.com/studio-nosa-tech/zignos/discussions) — 検索できる Q&A・要望
+- [Issue](https://github.com/studio-nosa-tech/zignos/issues) — 不具合報告
+
 ## ステータス(詳細は [roadmap.md](docs/roadmap.md))
 
 - **M0–M4b**(2026-11-15/16): bootstrap 自動化・zpkg 自家ホスト・QEMU 起動・OpenRC・GRUB イメージ・installer 自己インストール — 完走
