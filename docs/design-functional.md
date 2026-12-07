@@ -598,18 +598,120 @@ zpkg verify firefox
 
 ---
 
-## 17. 互換性レイヤー
+## 17. 追加設計項目
+
+次の 5 項目を設計に追加する。とくに Build Plan Format は早めに決める。
+
+| 項目 | 追加する理由 |
+|---|---|
+| Build Plan Format | SOLVER と BUILD の API を固定する |
+| Store Garbage Collection | 不要なパッケージの安全な削除 |
+| /etc Management | 設定ファイルの競合・生成方法を定義 |
+| Build Attestation | ビルド環境と成果物の証明 |
+| Cross Compilation | ARM64 など別アーキテクチャへの展開 |
+
+### 17.1 Build Plan Format
+
+SOLVER から BUILD に渡す情報を JSON または CBOR で標準化する。将来 BUILD を
+別言語で再実装しても、SOLVER との互換性を保てるようにする。
+
+- スキーマ名とバージョン(`zignos.buildplan/1`)を必ず含める
+- 正規化シリアライズ(キー順固定・空白なし)にして、プラン自体をハッシュ可能にする
+- JSON を第一候補(人間が読め、デバッグしやすい)。CBOR はサイズ・速度が必要な
+  場合のオプション
+- BUILD はプランと入力だけを消費する。依存解決・取得は行わない
+- プランには nodes(派生)、edges、order、reuse(既存ストアパス)、platforms を含める
+
+```json
+{
+  "schema": "zignos.buildplan/1",
+  "platforms": {
+    "build": "x86_64-linux",
+    "host": "x86_64-linux",
+    "target": "x86_64-linux"
+  },
+  "nodes": [
+    {
+      "id": "<derivation-id>",
+      "name": "zlib",
+      "version": "1.3.2",
+      "inputs": {
+        "src": {"url": "https://example.org/zlib-1.3.2.tar.gz", "sha256": "..."},
+        "build": [],
+        "host": [],
+        "runtime": []
+      },
+      "outputs": ["out", "dev"],
+      "env": {"SOURCE_DATE_EPOCH": "1700000000"},
+      "builder": "/zignos/store/<hash>-bash/bin/bash",
+      "script": "/zignos/store/<hash>-build-zlib.sh"
+    }
+  ],
+  "edges": [["<id>", "<id>"]],
+  "order": ["<id>"],
+  "reuse": ["/zignos/store/<hash>-glibc-2.x"]
+}
+```
+
+互換性の規則: フィールドの追加は同一バージョンで可(未知フィールドは無視)、
+削除や意味の変更はスキーマのバージョンを上げる。
+
+### 17.2 Store Garbage Collection
+
+- GC ルート: generations、profiles、明示ルート、進行中のビルドプラン(一時ルート)
+- マーク&スイープ: ルートから到達可能なストアパスを残し、それ以外を削除
+- 安全策: 既定は `--dry-run`。削除は `zpkg gc --delete`。実行中のシステムと
+  直前 N 世代は保護し、GC ロックで並行ビルドと排他する
+- `zpkg store` で参照・サイズ・最終使用を確認できるようにする
+
+### 17.3 /etc Management
+
+- パッケージはストア内に既定ファイルを置く(例: `<pkg>/etc/...`)
+- システムの `/etc` は世代から生成する。静的なパッケージファイルは symlink、
+  宣言由来の設定は生成ファイルとする
+- 競合規則: 内容が同一なら 1 つに統合する。異なる場合は宣言を優先し、
+  パッケージ既定を `.default` として残す。曖昧な競合はビルド時にエラーにする
+- ローカル上書きは `/etc/zignos/` または `/var/lib/zignos/etc-overrides` に置き、
+  宣言に取り込むか、明示的な例外として記録する
+- 可変のまま残すもの: machine-id、SSH ホスト鍵、NetworkManager 接続、
+  ユーザーのホーム
+- 切り替えは原子的に行う(新しい世代の `/etc` を用意して symlink を差し替え)
+
+### 17.4 Build Attestation
+
+- 目的: ビルド環境と成果物の証明。第三者キャッシュの信頼と、独立ビルドの検証
+- 内容: プランのハッシュ、Derivation ID、Output Hash、ビルダーの識別、
+  ツールチェーンの版、Bootstrap 環境、サンドボックス設定、時刻、署名
+- 形式: JSON(in-toto / SLSA provenance を参考) + Ed25519 署名
+- 保存: ストアのメタデータと `.attestation.json`
+- 検証: `zpkg verify --attestation`。リモートキャッシュは署名と証明書を必須にする
+- 独立ビルド検証(複数環境で Output Hash が一致)を CI に組み込む
+
+### 17.5 Cross Compilation
+
+- プラットフォームは Build / Host / Target の 3 つをプランに持たせる
+- ツールチェーンはターゲットごとに用意し、native 向け入力を分離する
+- ストアパスにプラットフォームを含める
+- `zpkg build --target aarch64-linux` のような指定
+- ビルド中にターゲットのバイナリを実行する必要がある場合は QEMU user-mode /
+  binfmt を使う。速度が必要な場合はネイティブビルダー
+- レシピ側は meson cross file や autotools の `--host` などの指定を持つ
+- Bootstrap はまず x86_64 を完成させ、ARM64 は別チェーンとして用意する
+
+---
+
+## 18. 互換性レイヤー
 
 上流ソフトは FHS と環境変数前提で書かれている。ここが実装量の大部分を占める。
 
-### 17.1 ELF
+### 18.1 ELF
 
 - `patchelf` で RPATH をストアの `lib` に固定
 - PT_INTERP をストアの `ld-linux` に書き換え
 - shebang をストアの interpreter に書き換え(長さ超過は wrapper で回避)
 - `ld.so.cache` は使わない(ストアパスで解決)
 
-### 17.2 環境変数でモジュールを探すソフト
+### 18.2 環境変数でモジュールを探すソフト
 
 ラッパーで固定する。
 
@@ -618,39 +720,39 @@ zpkg verify firefox
 - GDK-Pixbuf / Pango / GTK: ローダーと immodules のキャッシュ
 - KDE: `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`
 
-### 17.3 /etc
+### 18.3 /etc
 
 - 生成する: passwd / group / shadow(ロック)、nsswitch、PAM、SSL 証明書、
   dconf、フォント、locale、vconsole、hostname、hosts、fstab
 - 可変のまま残す: machine-id、SSH ホスト鍵、NetworkManager 接続、ユーザーのホーム
 - 生成物は読み取り専用。変更は宣言に書いて `zpkg system rebuild` で反映する
 
-### 17.4 OpenRC
+### 18.4 OpenRC
 
 - サービス定義はストア内。`/etc/init.d` は世代の symlink 群
 - runlevel は宣言から生成。`rc-update` の代わりに構成を編集する
 - 停止・起動の順序は activation が旧世代との差分から計算する
 
-### 17.5 カーネルとファームウェア
+### 18.5 カーネルとファームウェア
 
 - カーネル・モジュール・ファームウェアをストアに置く
 - `/lib/modules` と `/lib/firmware` は世代への symlink
 - `depmod` はビルド時に実行し、結果もストアに入れる
 - カーネル、initramfs、ブートローダー設定を世代と対応させる
 
-### 17.6 FHS サンドボックス(例外)
+### 18.6 FHS サンドボックス(例外)
 
 プロプライエタリや FHS 前提のバイナリ向けに、`/usr` 相当の symlink ファームを
 持つサンドボックスを提供する。ストアの外側の明示的な例外とし、
 通常のパッケージには使わない。
 
-### 17.7 Flatpak
+### 18.7 Flatpak
 
 Flatpak は自前のランタイムを持つためストアの外で完結する。現状のまま維持する。
 
 ---
 
-## 18. 既存資産の再利用
+## 19. 既存資産の再利用
 
 | 資産 | 使い方 |
 |---|---|
@@ -664,7 +766,7 @@ Flatpak は自前のランタイムを持つためストアの外で完結する
 
 ---
 
-## 19. 移行計画
+## 20. 移行計画
 
 | 段階 | 内容 | 受け入れ条件 | 目安 |
 |---|---|---|---|
@@ -682,7 +784,7 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 
 ---
 
-## 20. 未解決の課題
+## 21. 未解決の課題
 
 - **レシピ言語**(5 節)と**設定言語**。決定まで実装を進めない
 - Derivation ID と Output Hash の**併用方法**(グラフ計算と early cutoff)
@@ -697,7 +799,7 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 
 ---
 
-## 21. リスク
+## 22. リスク
 
 | リスク | 影響 | 対策 |
 |---|---|---|
@@ -712,7 +814,7 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 
 ---
 
-## 22. Init / Kernel / Bootloader と世代の一体管理
+## 23. Init / Kernel / Bootloader と世代の一体管理
 
 ここは通常のパッケージとは少し違う扱いが必要になる。
 
@@ -735,7 +837,7 @@ init 自体を特定のものに固定する必要はない。OpenRC でも syst
 ただし、サービスの起動順序や状態管理は各 init の仕様に依存するため、
 その差異を吸収する**サービス定義レイヤー**が必要になる。
 
-### 22.1 init の候補: OpenRC / Finit
+### 23.1 init の候補: OpenRC / Finit
 
 現行の OpenRC に加えて、**Finit** を候補として検討する。
 
@@ -783,7 +885,7 @@ ZIGNOS での扱い:
 
 ---
 
-## 23. 最も難しい問題: Bootstrap
+## 24. 最も難しい問題: Bootstrap
 
 純粋関数型ソースベース Linux を作る際、避けて通れないのがブートストラップ問題。
 
@@ -827,7 +929,7 @@ Full Source Build
 
 ---
 
-## 24. 純粋性をどこまで追求するか(Purity Model)
+## 25. 純粋性をどこまで追求するか(Purity Model)
 
 「純粋関数型 Linux」と言っても、OS 全体が文字通り副作用なしになるわけではない。
 たとえば次の操作は OS として必要。
@@ -854,7 +956,7 @@ Full Source Build
 
 ---
 
-## 25. 既存ディストリビューションとの差別化
+## 26. 既存ディストリビューションとの差別化
 
 > この節は社内の設計判断用。外向けの文言では他ディストリ名を出さない
 > (比較ページの方針に従う)。
@@ -890,7 +992,7 @@ Full Source Build
 
 ---
 
-## 26. 最終的な提案(位置づけ)
+## 27. 最終的な提案(位置づけ)
 
 ZIGNOS の方向性を次のように定義する。
 
@@ -918,7 +1020,7 @@ Core Principles
 
 ---
 
-## 27. 用語
+## 28. 用語
 
 | 用語 | 意味 |
 |---|---|
@@ -950,6 +1052,8 @@ Core Principles
 | 2026-12-07 | キャッシュ既定は無効。利用時は必ず Output Hash で検証 | 決定 |
 | 2026-12-07 | チャンネルはレシピ集合の不変スナップショット | 決定 |
 | 2026-12-07 | ZIGNOS MENU をパッケージ定義リポジトリとする | 決定 |
+| 2026-12-07 | 追加設計項目(Build Plan / GC / /etc / Attestation / Cross)を設計に含める | 決定 |
+| 2026-12-07 | Build Plan Format はスキーマ付き JSON を第一候補、CBOR はオプション | 暫定 |
 | 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
 | — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
