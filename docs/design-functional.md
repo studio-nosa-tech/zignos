@@ -629,7 +629,7 @@ Output Hash はビルド前には確定しない。Derivation ID と混同しな
 ### 7.3 不変性と GC
 
 - 登録時に読み取り専用にする(`chmod -R a-w`、可能なら ro マウント)
-- 削除は `zignos gc` のみ。profiles / generations / gc-roots から到達可能な
+- 削除は `zpkg gc` のみ。profiles / generations / gc-roots から到達可能な
   ストアパスは残す
 - 参照カウントは持たない(到達可能性で決める)
 
