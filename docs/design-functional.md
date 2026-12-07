@@ -712,7 +712,167 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 
 ---
 
-## 22. 用語
+## 22. Init / Kernel / Bootloader と世代の一体管理
+
+ここは通常のパッケージとは少し違う扱いが必要になる。
+
+たとえば Linux Kernel を更新する場合、カーネル本体だけをストアに保存して
+終わりではない。次を**一つのシステム世代として管理する**。
+
+- Linux Kernel
+- Kernel Modules
+- Initramfs
+- Firmware
+- Bootloader Configuration
+- Root Filesystem Configuration
+
+また、OpenRC などの init システムについても、パッケージとして管理しつつ、
+サービス設定は宣言的に扱う。
+
+init 自体を特定のものに固定する必要はない。OpenRC でも systemd でも、
+同じシステムモデルの中で管理できる設計にしておく。
+
+ただし、サービスの起動順序や状態管理は各 init の仕様に依存するため、
+その差異を吸収する**サービス定義レイヤー**が必要になる。
+
+---
+
+## 23. 最も難しい問題: Bootstrap
+
+純粋関数型ソースベース Linux を作る際、避けて通れないのがブートストラップ問題。
+
+たとえば GCC をソースからビルドしたい。しかし GCC をビルドするには、
+既に動作するコンパイラが必要になる。では、その最初のコンパイラはどうやって
+作るのか。
+
+この問題を解決するため、ZIGNOS には専用の Bootstrap 環境が必要。
+
+```
+Trusted Bootstrap Binary
+        │
+        ▼
+Stage 1 Compiler
+        │
+        ▼
+Stage 2 Compiler
+        │
+        ▼
+Stage 3 Compiler
+        │
+        ▼
+ZIGNOS Native Toolchain
+        │
+        ▼
+Full Source Build
+```
+
+最初は最小限の信頼できるバイナリ環境を用意する。そこからツールチェーンを
+段階的に再構築し、最終的には ZIGNOS 自身のツールチェーンでシステム全体を
+ビルドできる状態にする。
+
+この段階で重要なのは、**Bootstrap Binary を無制限に信頼し続けない**こと。
+
+- Bootstrap Binary の出所を記録する
+- ハッシュと署名を検証する
+- 使用した Bootstrap 環境をビルド証明書に記録する
+- 独立したビルドによる検証を目指す
+
+最終的には Bootstrap 環境への依存を縮小し、再現可能なビルドチェーンを確立する。
+
+---
+
+## 24. 純粋性をどこまで追求するか(Purity Model)
+
+「純粋関数型 Linux」と言っても、OS 全体が文字通り副作用なしになるわけではない。
+たとえば次の操作は OS として必要。
+
+- ファイルの書き込み
+- ネットワーク通信
+- ハードウェアへのアクセス
+- ユーザー入力
+- サービスの起動
+- 時刻の取得
+
+そのため、ZIGNOS の純粋性を次のように定義する。
+
+| 層 | 性質 | 意味 |
+|---|---|---|
+| Package Evaluation | Pure | レシピ評価は宣言的・純粋に行う |
+| Build Execution | Isolated | 明示された入力のみを使い、外部への副作用を制限する |
+| Package Store | Immutable | 一度生成した成果物は変更しない |
+| System Configuration | Declarative | システム状態を宣言から生成する |
+| Runtime | Imperative | 実行時の副作用は明確な境界の内側で許可する |
+
+つまり、OS の実行時まで純粋にしようとするのではなく、**ビルドとパッケージ管理の
+領域を純粋関数型に近づける**。これが現実的な設計。
+
+---
+
+## 25. 既存ディストリビューションとの差別化
+
+> この節は社内の設計判断用。外向けの文言では他ディストリ名を出さない
+> (比較ページの方針に従う)。
+
+| 項目 | Gentoo | GNU Guix | NixOS | ZIGNOS Functional(構想) |
+|---|---|---|---|---|
+| ソースビルド | ◎ | ◎ | ◎ | ◎ |
+| 関数型レシピ | × | ◎ | ◎ | ◎ |
+| ビルド隔離 | △ | ◎ | ◎ | ◎ |
+| 不変ストア | × | ◎ | ◎ | ◎ |
+| 宣言的 OS 管理 | △ | ◎ | ◎ | ◎ |
+| 世代管理 | △ | ◎ | ◎ | ◎ |
+| 独自ビルドエンジン | Portage | Guix | Nix | ZIGNOS BUILD |
+| 独自パッケージ基盤 | Portage | Guix | Nix | ZPKG |
+
+機能を概略化した比較。ビルド隔離や宣言的管理は構成によって差がある。
+
+ただし、Guix と NixOS の機能を組み合わせただけでは、ZIGNOS 独自の技術的価値は
+生まれない。ZIGNOS ならではの差別化を目指すなら、次の部分に注力する。
+
+1. **Source-first Architecture** — バイナリ配布に依存せず、ソースからのビルドを
+   第一級の機能にする
+2. **Independent Build Engine** — Nix や Guix に依存せず、独自のビルドエンジンを
+   開発する
+3. **Reproducible Build Verification** — 複数の独立した環境でビルドし、成果物の
+   一致を検証する
+4. **Flexible System Profiles** — 異なるシステム構成を簡単に生成・切り替えできる
+   ようにする
+5. **Modular Architecture** — init や libc、コンパイラの選択をシステム全体の設計に
+   組み込む
+
+とくに 3 番目は、ZIGNOS の技術的な特徴として打ち出せる。
+
+---
+
+## 26. 最終的な提案(位置づけ)
+
+ZIGNOS の方向性を次のように定義する。
+
+```
+ZIGNOS
+Functional Source-Based Linux
+Engineered for Performance. Designed for Independence.
+
+Core Technologies
+- ZPKG          — Functional Package Manager
+- ZIGNOS MENU   — Declarative Package Repository
+- ZIGNOS BUILD  — Isolated Build Engine
+- ZIGNOS SOLVER — Dependency Resolution Engine
+- ZIGNOS STORE  — Immutable Package Storage
+- ZIGNOS SYSTEM — Declarative System Configuration
+
+Core Principles
+- Pure Functional Package Evaluation
+- Source-First Package Building
+- Reproducible Builds
+- Immutable Package Storage
+- Declarative System Management
+- Atomic System Generations
+```
+
+---
+
+## 27. 用語
 
 | 用語 | 意味 |
 |---|---|
