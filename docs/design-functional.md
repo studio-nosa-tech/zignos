@@ -117,6 +117,7 @@ source:
 
 build:
   system: cmake          # cmake / meson / autotools / cargo / custom
+  purity: strict         # strict (Level 1/2) / relaxed (Level 3)
   compiler: gcc
   configure:
     - "-DCMAKE_BUILD_TYPE=Release"
@@ -151,6 +152,39 @@ environment:
 - `environment` はサンドボックスの宣言。`network: false` が既定
 - 例外的な処理が必要なパッケージは `build.system: custom` とし、
   隔離されたスクリプトを併記する(逃げ道は残すが、中心は宣言型)
+- 純粋性のレベルは 4.1 で定義する
+
+### 4.1 ビルドの純粋性レベル(P0-3)
+
+custom ビルドを認めることと、任意のスクリプトを野放しにすることは別である。
+任意のシェルスクリプトを許すと、次のような非決定的な処理が成果物に入り、
+宣言的なビルドモデルが壊れる。
+
+```sh
+date > build-time.txt
+uname -a > build-host.txt
+env > environment.txt
+curl https://example.com/latest.tar.gz
+```
+
+ネットワークを無効にするだけでは不十分。そこで custom ビルドを 3 つの
+レベルに分ける。
+
+| レベル | 名称 | 内容 |
+|---|---|---|
+| Level 1 | Declarative | CMake、Meson、Autotools などの標準バックエンドを利用する(標準) |
+| Level 2 | Restricted Custom | 任意スクリプトを使えるが、入力・出力・環境・ネットワークを厳格に制限する(許可) |
+| Level 3 | Impure | 非決定的な操作を許可する(非推奨)。成果物は通常の純粋ビルドキャッシュに登録できない |
+
+- Level 2 の制限: 入力は宣言されたストアパスのみ、ネットワークなし、環境変数は
+  明示されたもののみ、出力は専用領域、時刻は固定、ホストの `/usr` `/etc`
+  `/proc` `/sys` は不可視。ホストのカーネル情報や環境に依存する処理が必要なら
+  Level 3 とする
+- Level 3 の成果物はローカル専用とし、純粋なキャッシュや第三者への配布に使わない。
+  ストアのメタデータに impure と記録する
+- レシピには `purity: strict` / `purity: relaxed` のような区分を設け、
+  ビルドレベルと対応させる
+- 重要なのは、**純粋でないビルドを純粋なビルドとして扱わない**こと
 
 ---
 
@@ -480,6 +514,10 @@ Local Cache
 ビルドは最終ストアパスではなく一時領域(`/zignos/build/<derivation-id>/`)で行う。
 出力を正規化・検証して Output Hash を計算し、ストアへ登録する(7.2 参照)。
 
+サンドボックスは純粋性レベル(4.1)に応じて強制力を変える。Level 1/2 は宣言入力
+のみ・ネット遮断・時刻固定を強制し、Level 3 は明示的に緩める代わりに成果物を
+純粋キャッシュへ登録しない。
+
 Linux なら namespaces、mount namespace、seccomp、cgroups などを組み合わせて
 実装できる。ただし、namespaces だけで完全なセキュリティ境界になるわけではない。
 信頼できないレシピを扱う場合は、追加の隔離や権限分離も必要になる。
@@ -589,6 +627,29 @@ sudo zpkg system switch 2
 で特定の世代に切り替えられる。
 
 実際にはカーネル、initramfs、ブートローダー設定も世代と対応させる必要がある。
+
+### 13.4 原子的切り替えの仕様(P0-5)
+
+`/zignos/profiles/system` の symlink 更新だけならユーザー空間の切り替えは比較的
+簡単。しかしカーネルや initramfs、ブートローダーが絡むと話が変わる。例えば
+新しいカーネルと initramfs を生成し、ブートローダー設定を更新している途中で
+電源が落ちると、新しいカーネルと古いシステム設定が混在する。
+
+最低限、次を仕様として定義する。
+
+1. 世代マニフェストを先に完成させる(必要な全成果物とハッシュの一覧)
+2. すべての成果物を検証する(Output Hash)
+3. ブート可能な状態を確認する(カーネル・initramfs・モジュール・firmware の揃い)
+4. ブートローダー設定を一時ファイルに生成する
+5. 最後にアクティブ世代を切り替える
+6. 失敗時は前の世代を維持する
+7. 次回起動に失敗した場合の復旧方法を用意する(前世代エントリ、ESP バックアップ、
+   Live からの復旧)
+
+**ESP(EFI System Partition)は通常の Linux ストアと同じようには扱えない。**
+ESP の更新はファイルシステムの原子性を前提にせず、バックアップと復旧可能な
+手順を設計する。前世代のブートローダーエントリと EFI バイナリは、更新前に
+バックアップを取る。
 
 ---
 
@@ -898,9 +959,9 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 |---|---|---|
 | P0-1 | Derivation ID とストアパスの循環・依存モデル | 解決(7.2 の 4 ハッシュと一時領域方式) |
 | P0-2 | Build / Host / Target の定義不足 | 解決(6 章でプラットフォーム役割と依存種別を分離) |
-| P0-3 | ビルドの純粋性と custom スクリプトの矛盾 | 未解決 |
-| P0-4 | Bootstrap の具体的な依存関係 | 未解決 |
-| P0-5 | システム世代の原子的切り替え方法 | 未解決 |
+| P0-3 | ビルドの純粋性と custom スクリプトの矛盾 | 解決(4.1 の 3 レベル) |
+| P0-4 | Bootstrap の具体的な依存関係 | 解決(24 章の Bootstrap DAG) |
+| P0-5 | システム世代の原子的切り替え方法 | 解決(13.4 の切り替え仕様) |
 
 - **レシピ言語**(5 節)と**設定言語**。決定まで実装を進めない
 - Derivation ID と Output Hash の**併用方法**(グラフ計算と early cutoff)
@@ -1003,45 +1064,51 @@ ZIGNOS での扱い:
 
 ## 24. 最も難しい問題: Bootstrap
 
-純粋関数型ソースベース Linux を作る際、避けて通れないのがブートストラップ問題。
+GCC をソースからビルドするには、C コンパイラ、C++ コンパイラ、GNU Binutils、
+GMP、MPFR、MPC、libc、Linux カーネルヘッダが必要になる。では、最初の libc は
+何でビルドするのか。最初の Binutils は何でビルドするのか。最初の C コンパイラは
+何でビルドするのか。
 
-たとえば GCC をソースからビルドしたい。しかし GCC をビルドするには、
-既に動作するコンパイラが必要になる。では、その最初のコンパイラはどうやって
-作るのか。
-
-この問題を解決するため、ZIGNOS には専用の Bootstrap 環境が必要。
+単に Stage 1〜3 と並べるだけでは、この循環依存は解決できない。
+**依存関係を明示した Bootstrap DAG** が必要になる。
 
 ```
-Trusted Bootstrap Binary
-        │
-        ▼
-Stage 1 Compiler
-        │
-        ▼
-Stage 2 Compiler
-        │
-        ▼
-Stage 3 Compiler
-        │
-        ▼
-ZIGNOS Native Toolchain
-        │
-        ▼
-Full Source Build
+Trusted Bootstrap Environment
+        ├── Bootstrap Binutils
+        ├── Bootstrap Headers
+        └── Bootstrap Compiler
+                │
+   Bootstrap Binutils + Bootstrap Headers
+                │
+                ▼
+        Bootstrap libc
+                │
+                ▼
+        Native GCC
+                │
+                ▼
+        Native Binutils
+                │
+                ▼
+        Rebuilt libc
+                │
+                ▼
+        Final Toolchain
+                │
+                ▼
+        Full ZIGNOS Build
 ```
 
-最初は最小限の信頼できるバイナリ環境を用意する。そこからツールチェーンを
-段階的に再構築し、最終的には ZIGNOS 自身のツールチェーンでシステム全体を
-ビルドできる状態にする。
+これは概念図で、実際には GCC の段階的ビルドや、一時的な libc・ヘッダーの
+構築順序をさらに分解する必要がある。LLVM/Clang を採用する場合は別の
+Bootstrap 経路になる。
 
-この段階で重要なのは、**Bootstrap Binary を無制限に信頼し続けない**こと。
+最初に対応するツールチェーンは **1 つに絞る**(GCC を想定)。GCC と LLVM の
+両方を最初から Bootstrap 対象にすると開発コストが膨らむため、LLVM は後から
+別経路として追加する。
 
-- Bootstrap Binary の出所を記録する
-- ハッシュと署名を検証する
-- 使用した Bootstrap 環境をビルド証明書に記録する
-- 独立したビルドによる検証を目指す
-
-最終的には Bootstrap 環境への依存を縮小し、再現可能なビルドチェーンを確立する。
+Bootstrap Environment を無制限に信頼しないための記録・検証(出所、ハッシュ、
+署名、ビルド証明書への記録、独立ビルドによる検証)は前節のとおり。
 
 ---
 
@@ -1173,6 +1240,9 @@ Core Principles
 | 2026-12-07 | ハッシュを Source / Recipe / Derivation ID / Output Hash の 4 つに分離 | 決定 |
 | 2026-12-07 | ビルドは一時領域で行い、正規化・検証後にストアへ登録する | 決定 |
 | 2026-12-07 | Build / Host / Target はプラットフォーム役割、依存は 4 種に分離 | 決定 |
+| 2026-12-07 | custom ビルドを Level 1/2/3 に分け、Level 3 は純粋キャッシュに登録しない | 決定 |
+| 2026-12-07 | Bootstrap は依存を明示した DAG とし、最初は GCC 系 1 つに絞る | 決定 |
+| 2026-12-07 | 世代切り替えはマニフェスト完成・検証・ブート確認・一時設定・最後に切替の順 | 決定 |
 | 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
 | — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
