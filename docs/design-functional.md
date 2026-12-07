@@ -122,10 +122,16 @@ build:
     - "-DCMAKE_BUILD_TYPE=Release"
     - "-DBUILD_SHARED_LIBS=ON"
 
+platforms:
+  build: x86_64-linux    # ビルドを実行するマシン
+  host: x86_64-linux     # 生成物が動作するマシン
+  target: x86_64-linux   # コード生成の対象(ツールチェーンのみ)
+
 dependencies:
-  build: []              # ビルド時のみ必要
-  host: []               # ビルド対象環境で実行するツール
-  runtime: []            # 実行時に必要
+  build: []              # ビルドマシン上で実行するツール
+  host: []               # 生成物の動作環境に必要な依存
+  target: []             # コード生成の対象環境(ツールチェーンのみ)
+  runtime: []            # 実行時に必要な依存
 
 outputs:
   - bin
@@ -164,31 +170,69 @@ environment:
 
 ---
 
-## 6. 依存関係の 3 分類とプラットフォーム
+## 6. プラットフォームと依存関係
 
-依存関係は用途で 3 種類に分ける。これは必須に近い設計とする。
+ここは**プラットフォームの役割**と**依存関係の種類**を分けて扱う。以前の文書は
+Build / Host / Runtime という依存の分類と、Build / Host / Target という
+プラットフォームの区別を混同していた。設計レビュー(2026-12-07)の P0-2 で
+指摘された点を修正する。
 
-| 種類 | 用途 | 例 |
-|---|---|---|
-| Build | ビルド時のみ必要 | CMake、Ninja |
-| Host | ビルド対象環境で実行するツール(コード生成など) | コード生成ツール |
-| Runtime | 実行時に必要 | zlib、OpenSSL |
+### 6.1 プラットフォームの役割
 
-さらにクロスコンパイルを考慮し、**Build Platform / Host Platform / Target Platform**
-を区別する。これにより「コンパイラをビルドするコンパイラ」「コンパイラが
-生成するコードの実行環境」を明確にできる。GNU Mes や Autoconf 系の
-パッケージを扱う際に重要になる。
+GNU Autoconf で使われる 3 つの概念を採用する。
+
+| 用語 | 意味 |
+|---|---|
+| Build | ビルドを実行するマシン |
+| Host | 生成されたプログラムが動作するマシン |
+| Target | 生成されたプログラムがコードを生成する対象(コンパイラなど) |
+
+例えば AMD64 Linux 上で ARM64 向けの**クロスコンパイラ**をビルドする場合:
+
+- Build: x86_64-linux
+- Host: x86_64-linux
+- Target: aarch64-linux
+
+一方、AMD64 Linux 上で ARM64 向けの**アプリケーション**をクロスコンパイルする場合:
+
+- Build: x86_64-linux
+- Host: aarch64-linux
+- Target: 通常は関係しない
+
+この区別をしないと、クロスコンパイル時の依存関係を正しく解決できない。
+
+### 6.2 依存関係の 4 種類
+
+依存関係は次の 4 種類に分ける。
+
+| 依存タイプ | 説明 |
+|---|---|
+| Build Dependency | ビルドマシン上で実行するツール |
+| Host Dependency | 生成物の動作環境に必要な依存 |
+| Target Dependency | コンパイラなどが生成するコードの対象環境に必要な依存 |
+| Runtime Dependency | 実行時に必要な依存 |
+
+ただし Target Dependency は、コンパイラやツールチェーンなど **Target を持つ
+パッケージでのみ**使う。
+
+**重要**: Build / Host / Target は依存関係の種類ではなく、プラットフォームの
+役割である。内部データモデルでは、プラットフォームを別のフィールドとして表現し、
+各依存を種類(build / host / target / runtime)でタグ付けする。
 
 ```yaml
 platforms:
-  build: x86_64-linux      # ビルドを実行する環境
-  host: x86_64-linux       # ビルド対象の環境
-  target: x86_64-linux     # 生成コードの実行環境
+  build: x86_64-linux
+  host: aarch64-linux
+  target: aarch64-linux     # ツールチェーンのみ
+
 dependencies:
-  build: [...]
-  host: [...]
-  runtime: [...]
+  build: [cmake, ninja]     # ビルドマシンで実行
+  host: [glibc, zlib]       # host 向けにリンク
+  target: []                # Target を持つパッケージのみ
+  runtime: [zlib]           # 実行時に必要
 ```
+
+---
 
 ---
 
@@ -233,20 +277,72 @@ ZIGNOS Functional では、パッケージを個別のディレクトリに保�
 ### 7.2 ハッシュの計算方法
 
 単純にソースコードの SHA-256 を使うだけでは不十分。同じ zlib のソースでも
-コンパイラが違えば出力は変わる可能性がある。次の情報を入力にする。
+コンパイラが違えば出力は変わる可能性がある。ハッシュを 4 つに分ける。
+
+| ID | 対象 |
+|---|---|
+| Source Hash | ソースアーカイブ・パッチ |
+| Recipe Hash | レシピと評価結果(USE・条件を評価した後) |
+| Derivation ID | すべてのビルド入力の識別 |
+| Output Hash | 実際の成果物の内容 |
+
+`Derivation ID` は次を入力にする。
 
 ```
-H = Hash(Source, Recipe, Dependencies, Toolchain, BuildFlags, Platform)
+Derivation ID = Hash(
+    Source Hash,
+    Recipe Hash,
+    Dependencies,        # 依存の Derivation ID / Output Hash
+    Toolchain,           # コンパイラ・リンカ・libc のストアパス
+    BuildFlags,          # 評価後の configure 引数
+    Platforms,           # build / host / target
+    Env,                 # 明示された環境変数
+    Evaluator            # レシピ評価器のバージョン
+)
 ```
 
-このハッシュで出力先を決める。厳密には、**Derivation ID** と **Output Hash** を
-分けて管理する。
+#### ハッシュ対象の境界
 
-- **Derivation ID**: 何を使ってビルドするかを識別する(入力のハッシュ)
-- **Output Hash**: 実際に生成された成果物を識別する(内容のハッシュ)
+**出力に影響しうるものはすべて入力に含める。出力に影響してはいけないものは
+固定する。** これが境界の規則になる。
 
-2 つを分けることで、「異なる環境で同じビルド入力から同じ成果物が得られたか」を
-検証できる。ストアパスは **Output Hash** から決める(コンテンツアドレス)。
+含めるもの:
+
+- コンパイラ・リンカ・libc の**ストアパス**(バージョン文字列ではない)。
+  同じ GCC 15 でもビルド構成が違えば出力は変わるため、ツールチェーンの
+  Output Hash を入力にする
+- 依存パッケージの Output Hash(推移的クロージャではなく直接入力)
+- 評価後のビルドフラグ、環境変数、プラットフォーム
+- レシピ評価器のバージョン
+
+固定するもの(出力に影響させない):
+
+- 並列ビルド数(`-j`)、壁時計時刻、ホスト名、ロケール、TZ
+- ファイルシステムの挙動、umask
+- CPU の機能(`-march=native` は禁止。必要なら明示的な入力にする)
+
+#### 循環参照と登録
+
+Output Hash からストアパスを決める場合、出力に自分の最終ストアパスが埋め込まれると
+循環する。
+
+1. Output Hash を計算する
+2. Output Hash からストアパスを決める
+3. そのパスでビルドする
+4. 成果物が変わる
+5. Output Hash が変わる
+
+これを避けるため、**ビルドは最終ストアパスを使わず、一時的な作業領域**
+(`/zignos/build/<derivation-id>/`)で行う。出力を正規化(ビルドパスの除去、
+`SOURCE_DATE_EPOCH` の固定、決定的なメタデータ)し、Output Hash を計算してから
+ストアへ登録する。
+
+自分自身のパスを埋め込む必要がある成果物は、プレースホルダを使ってビルドし、
+登録時に最終パスへ書き換える。ハッシュは正規化された形に対して計算する。
+
+**Output Hash はビルド前には確定しない。Derivation ID と Output Hash を
+混同しないこと。** Derivation ID はビルドグラフ・キャッシュ照合・証明書に、
+Output Hash はストアパスと内容の検証に使う。
 
 ### 7.3 不変性と GC
 
@@ -380,6 +476,9 @@ Local Cache
 | 環境変数 | 明示的に定義 |
 | 時刻 | 固定可能な仕組みを用意 |
 | 並列ビルド | 依存関係に基づいて管理 |
+
+ビルドは最終ストアパスではなく一時領域(`/zignos/build/<derivation-id>/`)で行う。
+出力を正規化・検証して Output Hash を計算し、ストアへ登録する(7.2 参照)。
 
 Linux なら namespaces、mount namespace、seccomp、cgroups などを組み合わせて
 実装できる。ただし、namespaces だけで完全なセキュリティ境界になるわけではない。
@@ -630,15 +729,19 @@ SOLVER から BUILD に渡す情報を JSON または CBOR で標準化する。
     "host": "x86_64-linux",
     "target": "x86_64-linux"
   },
+  "build_root": "/zignos/build/<derivation-id>",
   "nodes": [
     {
       "id": "<derivation-id>",
       "name": "zlib",
       "version": "1.3.2",
       "inputs": {
-        "src": {"url": "https://example.org/zlib-1.3.2.tar.gz", "sha256": "..."},
+        "src": {"url": "https://example.org/zlib-1.3.2.tar.gz", "sha256": "..."}
+      },
+      "dependencies": {
         "build": [],
         "host": [],
+        "target": [],
         "runtime": []
       },
       "outputs": ["out", "dev"],
@@ -649,7 +752,8 @@ SOLVER から BUILD に渡す情報を JSON または CBOR で標準化する。
   ],
   "edges": [["<id>", "<id>"]],
   "order": ["<id>"],
-  "reuse": ["/zignos/store/<hash>-glibc-2.x"]
+  "reuse": ["/zignos/store/<hash>-glibc-2.x"],
+  "register": "output-hash"
 }
 ```
 
@@ -785,6 +889,18 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 ---
 
 ## 21. 未解決の課題
+
+### 21.1 P0 設計課題(設計レビュー 2026-12-07)
+
+機能の実現可能性よりも、機能同士を接続したときの整合性を先に固める。
+
+| # | 課題 | 状態 |
+|---|---|---|
+| P0-1 | Derivation ID とストアパスの循環・依存モデル | 解決(7.2 の 4 ハッシュと一時領域方式) |
+| P0-2 | Build / Host / Target の定義不足 | 解決(6 章でプラットフォーム役割と依存種別を分離) |
+| P0-3 | ビルドの純粋性と custom スクリプトの矛盾 | 未解決 |
+| P0-4 | Bootstrap の具体的な依存関係 | 未解決 |
+| P0-5 | システム世代の原子的切り替え方法 | 未解決 |
 
 - **レシピ言語**(5 節)と**設定言語**。決定まで実装を進めない
 - Derivation ID と Output Hash の**併用方法**(グラフ計算と early cutoff)
@@ -1054,6 +1170,9 @@ Core Principles
 | 2026-12-07 | ZIGNOS MENU をパッケージ定義リポジトリとする | 決定 |
 | 2026-12-07 | 追加設計項目(Build Plan / GC / /etc / Attestation / Cross)を設計に含める | 決定 |
 | 2026-12-07 | Build Plan Format はスキーマ付き JSON を第一候補、CBOR はオプション | 暫定 |
+| 2026-12-07 | ハッシュを Source / Recipe / Derivation ID / Output Hash の 4 つに分離 | 決定 |
+| 2026-12-07 | ビルドは一時領域で行い、正規化・検証後にストアへ登録する | 決定 |
+| 2026-12-07 | Build / Host / Target はプラットフォーム役割、依存は 4 種に分離 | 決定 |
 | 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
 | — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
