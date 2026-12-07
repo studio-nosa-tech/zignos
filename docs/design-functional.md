@@ -735,6 +735,52 @@ init 自体を特定のものに固定する必要はない。OpenRC でも syst
 ただし、サービスの起動順序や状態管理は各 init の仕様に依存するため、
 その差異を吸収する**サービス定義レイヤー**が必要になる。
 
+### 22.1 init の候補: OpenRC / Finit
+
+現行の OpenRC に加えて、**Finit** を候補として検討する。
+
+Finit は MIT ライセンスの小さな PID 1 で、次の特徴を持つ。
+
+- サービス監督(落ちたら再起動)、watchdog
+- `/etc/finit.conf` と `/etc/finit.d/*.conf` のブロック設定
+  (`service` / `task` / `run` / `tty`)
+- runlevel (0–9, S) と、条件による順序制御
+  (`pid/...`, `net/...`, `service/<name>/ready`)
+- readiness 通知(pidfile / systemd / s6)
+- cgroup v2 のグループ管理(サービス単位で参加)
+- 組み込みの brokerless D-Bus (`initctl`)と `keventd`
+- PAM、capabilities、service wrapper、tmpfiles などの実用的な機能
+
+Nix ベースの **Finix** がデスクトップ用途で Finit を採用しており、
+小さな PID 1 でデスクトップを動かす実例になっている。
+
+| 観点 | OpenRC | Finit |
+|---|---|---|
+| 実績 | ZIGNOS 現行。サービススクリプト資産が豊富 | 組み込み〜デスクトップ(Finix) |
+| 設定 | `/etc/init.d` + conf.d | `/etc/finit.conf` + `finit.d/*.conf` |
+| 監督 | 基本は起動のみ(supervise は別) | PID 1 が監督・再起動 |
+| 順序 | depend / need | 条件(`pid/`, `net/`, `service/.../ready`)と runlevel |
+| リソース制御 | 外部ツール | cgroup v2 を内蔵 |
+| デバイス管理 | udev をサービス起動 | udev をサービス起動、`keventd` も選択肢 |
+| ライセンス | BSD | MIT |
+
+ZIGNOS での扱い:
+
+- サービス定義レイヤーが **OpenRC スクリプトと Finit ブロックの両方**を生成できる
+  形にし、init の選択を差し替え可能にする
+- elogind、D-Bus、polkit、NetworkManager、SDDM は init に依存しないため、
+  引き続きパッケージとして導入する
+- デバイス管理は **eudev を維持**する(libudev を利用する Mesa / libinput などが
+  あるため)。udevd をサービスとして起動する。`keventd` への置き換えは
+  libudev 互換の観点から別途検証する
+- PID ファイルを持たないデーモンのために、readiness 通知(systemd / s6)の
+  有無をレシピ側で確認する
+- Finit 5.0 では readiness の既定が変わる予定のため、サービス定義で明示する
+- cgroup v2 のグループ管理は、サービスの隔離とサンドボックスの設計に相性が良い
+
+現時点では**決定ではなく候補**。OpenRC を維持したまま、サービス定義レイヤーの
+出力先として Finit を追加できるかで判断する。
+
 ---
 
 ## 23. 最も難しい問題: Bootstrap
@@ -904,6 +950,7 @@ Core Principles
 | 2026-12-07 | キャッシュ既定は無効。利用時は必ず Output Hash で検証 | 決定 |
 | 2026-12-07 | チャンネルはレシピ集合の不変スナップショット | 決定 |
 | 2026-12-07 | ZIGNOS MENU をパッケージ定義リポジトリとする | 決定 |
+| 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
 | — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
 | — | 設定言語 | **未決定** |
