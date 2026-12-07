@@ -135,10 +135,20 @@ dependencies:
   runtime: []            # 実行時に必要な依存
 
 outputs:
-  - bin
-  - lib
-  - dev
-  - doc
+  runtime:
+    paths:
+      - lib/libz.so*
+  development:
+    paths:
+      - include/**
+      - lib/pkgconfig/**
+      - lib/cmake/**
+  static:
+    paths:
+      - lib/libz.a
+  documentation:
+    paths:
+      - share/doc/**
 
 environment:
   network: false
@@ -185,6 +195,60 @@ curl https://example.com/latest.tar.gz
 - レシピには `purity: strict` / `purity: relaxed` のような区分を設け、
   ビルドレベルと対応させる
 - 重要なのは、**純粋でないビルドを純粋なビルドとして扱わない**こと
+
+### 4.2 出力の定義(P1-1)
+
+`outputs` を名前だけのリストにすると、どのファイルがどの出力に属するか決まらない。
+zlib なら `libz.so` / `libz.so.1`(共有)、`libz.a`(静的)、ヘッダー、pkg-config、
+CMake 設定、ドキュメントがある。実行ファイルと共有ライブラリが同じ出力に入る
+パッケージもある。
+
+そこで outputs を**独立した成果物**として、パスで定義する。
+
+```yaml
+outputs:
+  runtime:
+    paths:
+      - lib/libz.so*
+  development:
+    paths:
+      - include/**
+      - lib/pkgconfig/**
+      - lib/cmake/**
+  static:
+    paths:
+      - lib/libz.a
+  documentation:
+    paths:
+      - share/doc/**
+```
+
+各出力は**それぞれ依存関係を持つ**。パッケージ単位の依存だけでなく、出力単位の
+依存(runtime 出力は runtime 依存だけを引き、development 出力は開発用の依存を引く)
+が必要になる。実行時に必要なファイルがどの出力に属するかを、依存関係から追跡
+できるようにする。
+
+### 4.3 パッケージバリアント(P1-3)
+
+USE フラグ相当の機能をパッケージ名の組合せで表すと、レシピが複雑になる。
+Mesa の Vulkan / OpenGL / LLVM / GPU ドライバのように、同じパッケージでも構成が
+変わるものを、**パッケージバリアント**として第一級の概念にする。
+
+```yaml
+options:
+  vulkan:
+    default: true
+  llvm:
+    default: true
+  gallium:
+    default: true
+```
+
+- オプションの値も **Derivation ID に含める**。同じ Mesa でもオプション構成が
+  違えば別の Derivation になる
+- 条件付き依存は評価後のオプション値で確定する
+- 既存の CDCL SAT をそのまま使えるかは検証が必要。SAT が解けることと、
+  ソースビルドに必要なすべての依存情報を表現できることは別問題
 
 ---
 
@@ -266,7 +330,46 @@ dependencies:
   runtime: [zlib]           # 実行時に必要
 ```
 
----
+### 6.3 依存関係の分類と循環(P1-4)
+
+ソースベース Linux では循環依存が珍しくない。A が B をビルドに必要とし、B が A を
+ビルドに必要とする場合、単純なトポロジカルソートは成立しない。現行 zpkg は循環
+候補を禁止して別解を探すが、Z-Anchor の依存グラフで同じ方針を採用できるかは
+別途検討が必要。
+
+依存関係を次のように分類する。
+
+- 通常依存
+- ブートストラップ依存(一時的な Bootstrap 出力で解く)
+- 循環依存
+- 任意依存(オプションで有効になる)
+- 実行時のみの依存
+
+循環が発生した場合に、どのパッケージを一時的な Bootstrap 出力で解決するかを
+定義する。Bootstrap 出力は通常のストア成果物とは区別し、純粋キャッシュには
+登録しない。
+
+### 6.4 ABI プロファイル(P1-2)
+
+ソースベースでは ABI 管理が重要になる。glibc と musl、GCC と Clang、C++ ABI、
+CPU アーキテクチャ、命令セット、32/64bit、shared/static、LTO、PIE、hardening
+設定でパッケージの互換性が変わる。ZIGNOS は libc の選択肢を目指す可能性がある
+ため、ABI は必須の概念になる。
+
+システムの ABI プロファイルを定義する。
+
+```yaml
+abi:
+  architecture: x86_64
+  libc: glibc
+  libc_version: "2.x"
+  compiler_abi: gcc
+  cxx_abi: libstdc++
+  endianness: little
+```
+
+ただし、バージョン文字列だけでは不十分。実際の ABI 互換性とビルド構成を管理する
+ための **ABI 識別子**を用意し、Derivation ID に含める。
 
 ---
 
@@ -330,6 +433,8 @@ Derivation ID = Hash(
     Toolchain,           # コンパイラ・リンカ・libc のストアパス
     BuildFlags,          # 評価後の configure 引数
     Platforms,           # build / host / target
+    Options,             # パッケージバリアント(USE 相当)
+    ABI,                 # ABI プロファイルと ABI 識別子
     Env,                 # 明示された環境変数
     Evaluator            # レシピ評価器のバージョン
 )
@@ -375,7 +480,8 @@ Output Hash からストアパスを決める場合、出力に自分の最終�
 登録時に最終パスへ書き換える。ハッシュは正規化された形に対して計算する。
 
 **Output Hash はビルド前には確定しない。Derivation ID と Output Hash を
-混同しないこと。** Derivation ID はビルドグラフ・キャッシュ照合・証明書に、
+混同しないこと。** 同じパッケージでもオプション構成や ABI が違えば別の
+Derivation になる。 Derivation ID はビルドグラフ・キャッシュ照合・証明書に、
 Output Hash はストアパスと内容の検証に使う。
 
 ### 7.3 不変性と GC
@@ -791,6 +897,13 @@ SOLVER から BUILD に渡す情報を JSON または CBOR で標準化する。
     "target": "x86_64-linux"
   },
   "build_root": "/zignos/build/<derivation-id>",
+  "abi": {
+    "architecture": "x86_64",
+    "libc": "glibc",
+    "compiler_abi": "gcc",
+    "cxx_abi": "libstdc++",
+    "endianness": "little"
+  },
   "nodes": [
     {
       "id": "<derivation-id>",
@@ -805,7 +918,13 @@ SOLVER から BUILD に渡す情報を JSON または CBOR で標準化する。
         "target": [],
         "runtime": []
       },
-      "outputs": ["out", "dev"],
+      "options": {"shared": true},
+      "outputs": {
+        "runtime": ["lib/libz.so*"],
+        "development": ["include/**", "lib/pkgconfig/**"],
+        "static": ["lib/libz.a"],
+        "documentation": ["share/doc/**"]
+      },
       "env": {"SOURCE_DATE_EPOCH": "1700000000"},
       "builder": "/zignos/store/<hash>-bash/bin/bash",
       "script": "/zignos/store/<hash>-build-zlib.sh"
@@ -962,6 +1081,15 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 | P0-3 | ビルドの純粋性と custom スクリプトの矛盾 | 解決(4.1 の 3 レベル) |
 | P0-4 | Bootstrap の具体的な依存関係 | 解決(24 章の Bootstrap DAG) |
 | P0-5 | システム世代の原子的切り替え方法 | 解決(13.4 の切り替え仕様) |
+
+### 21.2 P1 設計課題(設計レビュー 2026-12-07)
+
+| # | 課題 | 状態 |
+|---|---|---|
+| P1-1 | outputs の分割だけではパッケージ構成が完成しない | 解決(4.2 の出力定義) |
+| P1-2 | ABI とビルドオプションの扱いがない | 解決(6.4 の ABI プロファイル) |
+| P1-3 | USE フラグとの互換性が未定義 | 解決(4.3 のパッケージバリアント) |
+| P1-4 | 循環依存の扱いがない | 解決(6.3 の依存分類と Bootstrap 出力) |
 
 - **レシピ言語**(5 節)と**設定言語**。決定まで実装を進めない
 - Derivation ID と Output Hash の**併用方法**(グラフ計算と early cutoff)
@@ -1243,6 +1371,10 @@ Core Principles
 | 2026-12-07 | custom ビルドを Level 1/2/3 に分け、Level 3 は純粋キャッシュに登録しない | 決定 |
 | 2026-12-07 | Bootstrap は依存を明示した DAG とし、最初は GCC 系 1 つに絞る | 決定 |
 | 2026-12-07 | 世代切り替えはマニフェスト完成・検証・ブート確認・一時設定・最後に切替の順 | 決定 |
+| 2026-12-07 | outputs はパスを持つ独立した成果物とし、出力単位の依存を持つ | 決定 |
+| 2026-12-07 | パッケージバリアントを第一級とし、オプション値を Derivation ID に含める | 決定 |
+| 2026-12-07 | ABI プロファイルと ABI 識別子を Derivation ID に含める | 決定 |
+| 2026-12-07 | 依存を通常/ブートストラップ/循環/任意/実行時の 5 種に分類し、循環は一時 Bootstrap 出力で解く | 決定 |
 | 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
 | — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
