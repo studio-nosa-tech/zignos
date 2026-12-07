@@ -2,7 +2,7 @@
 
 この設計構想を **Project Z-Anchor** と呼ぶ。
 
-ステータス: **計画段階**(2026-12-07)。実装は未着手。レシピ言語と設定言語は未決定。
+ステータス: **計画段階**(2026-12-07)。実装は未着手。init は Finit を採用(OpenRC は見送り)。レシピ言語は Nix 風の独自 DSL に決定。設定言語は未決定。
 この文書は「決めたこと」と「決めていないこと」を分けて記録する。
 
 対象読者: ZIGNOS のブートストラップ・zpkg・レシピを触る開発者。
@@ -24,9 +24,9 @@ ZIGNOS を「パッケージを /usr に書き込むディストリ」から、
 
 ### 非目標
 
-- systemd への移行(OpenRC + elogind を維持)
+- systemd への移行(Finit を採用し、OpenRC は見送る)
 - Nix / Guix との互換(考え方は借りるが、形式は ZIGNOS 独自)
-- マルチユーザーのプロファイル管理(`nix-env` 相当)は初期段階では扱わない
+- マルチユーザーのプロファイル管理は初期段階では限定的に扱う
 - バイナリのみのパッケージ配布(ソースビルドが原則。キャッシュは最適化)
 
 ---
@@ -106,63 +106,70 @@ Project Z-Anchor では、**依存関係の解決とビルドグラフの生成�
 
 パッケージの定義は、命令型のシェルスクリプトを中心にするのではなく、
 **宣言型のレシピ**にする。zlib を例にすると、概念的には次の構造になる。
+レシピは 5 章で決めた Nix 風の独自 DSL で書く。
 
-```yaml
-name: zlib
-version: "1.3.2"
+```
+package {
+  name = "zlib";
+  version = "1.3.2";
 
-source:
-  url: "https://example.org/zlib-1.3.2.tar.gz"
-  hash: "sha256:SOURCE_HASH"
+  source = {
+    url = "https://example.org/zlib-1.3.2.tar.gz";
+    hash = "sha256:SOURCE_HASH";
+  };
 
-build:
-  system: cmake          # cmake / meson / autotools / cargo / custom
-  purity: strict         # strict (Level 1/2) / relaxed (Level 3)
-  compiler: gcc
-  configure:
-    - "-DCMAKE_BUILD_TYPE=Release"
-    - "-DBUILD_SHARED_LIBS=ON"
+  build = {
+    system = "cmake";          # cmake / meson / autotools / cargo / custom
+    purity = "strict";         # strict (Level 1/2) / relaxed (Level 3)
+    compiler = "gcc";
+    flags = [
+      "-DCMAKE_BUILD_TYPE=Release"
+      "-DBUILD_SHARED_LIBS=ON"
+    ];
+  };
 
-platforms:
-  build: x86_64-linux    # ビルドを実行するマシン
-  host: x86_64-linux     # 生成物が動作するマシン
-  target: x86_64-linux   # コード生成の対象(ツールチェーンのみ)
+  platforms = {
+    build = "x86_64-linux";    # ビルドを実行するマシン
+    host = "x86_64-linux";     # 生成物が動作するマシン
+    target = "x86_64-linux";   # コード生成の対象(ツールチェーンのみ)
+  };
 
-dependencies:
-  build: []              # ビルドマシン上で実行するツール
-  host: []               # 生成物の動作環境に必要な依存
-  target: []             # コード生成の対象環境(ツールチェーンのみ)
-  runtime: []            # 実行時に必要な依存
+  dependencies = {
+    depsBuildBuild = [];
+    nativeBuildInputs = [ "cmake" "ninja" ];
+    depsBuildTarget = [];
+    depsHostHost = [];
+    buildInputs = [ "glibc" ];
+    depsTargetTarget = [];
+    runtime = [ "glibc" ];
+  };
 
-outputs:
-  runtime:
-    paths:
-      - lib/libz.so*
-  development:
-    paths:
-      - include/**
-      - lib/pkgconfig/**
-      - lib/cmake/**
-  static:
-    paths:
-      - lib/libz.a
-  documentation:
-    paths:
-      - share/doc/**
+  outputs = {
+    runtime = { paths = [ "lib/libz.so*" ]; };
+    development = {
+      paths = [ "include/**" "lib/pkgconfig/**" "lib/cmake/**" ];
+    };
+    static = { paths = [ "lib/libz.a" ]; };
+    documentation = { paths = [ "share/doc/**" ]; };
+  };
 
-environment:
-  network: false
-  writable_paths:
-    - build
+  environment = {
+    network = false;
+    writablePaths = [ "build" ];
+  };
+}
 ```
 
 - `build.system` が標準的なビルドシステムを選ぶ
-- `build.configure` はビルドフラグ。USE 相当はここに展開した形で固定する
+- `build.flags` はビルドフラグ。USE 相当はここに展開した形で固定する
 - `outputs` は分割出力(bin / lib / dev / doc)
-- `environment` はサンドボックスの宣言。`network: false` が既定
-- 例外的な処理が必要なパッケージは `build.system: custom` とし、
+- `environment` はサンドボックスの宣言。`network = false` が既定
+- 例外的な処理が必要なパッケージは `build.system = "custom"` とし、
   隔離されたスクリプトを併記する(逃げ道は残すが、中心は宣言型)
 - 純粋性のレベルは 4.1 で定義する
+
+以下、構造を説明するための断片は YAML 風に書くことがあるが、実際のレシピは
+5 章の DSL で書く。YAML は Build Plan やメタデータの表現には使う。
 
 ### 4.1 ビルドの純粋性レベル(P0-3)
 
@@ -277,13 +284,13 @@ Recipe (Z-Anchor): Declarative Definition → Derivation → Build Plan → Exec
 | レシピタイプ | 用途 |
 |---|---|
 | Legacy Recipe | 現行 Shell レシピ |
-| Declarative Recipe | Z-Anchor 標準 |
+| Declarative Recipe | Z-Anchor 標準(Nix 風 DSL) |
 | Restricted Custom Recipe | 特殊なビルド処理 |
 
 Legacy Recipe は **Z-Anchor の純粋ビルド保証の対象外**とする。移行期間を設け、
 パッケージごとに宣言型レシピへ移行する。重要なのは、既存の Shell レシピを
 新方式の純粋性が保証されているかのように扱わないこと。Legacy は Legacy として
-明示する。
+明示する。Declarative Recipe の言語は 5 章で決定した。
 
 ### 4.5 セキュリティ更新と graft(限定採用)
 
@@ -318,28 +325,155 @@ graft は純粋性を完全には保たない。そのため、graft 版は通�
 
 ---
 
-## 5. レシピ言語の候補
+## 5. レシピ言語: Nix を参考にした独自 DSL(2026-12-07 決定)
 
-レシピをどの言語で書くかは未決定。候補は大きく 4 つ。
+レシピ言語は **Nix を参考にした独自 DSL** を採用する。Nix 言語そのものではなく、
+YAML / TOML でもない。設定言語は別途検討する。
 
-| 言語 | 長所 | 短所 |
+### 5.1 なぜ独自 DSL か
+
+- Nix の表現力(属性集合、関数、`let`、条件、文字列補間、リスト、マージ)は
+  パッケージ定義に十分で、実績がある
+- 一方、Nix 言語は Nixpkgs のモジュール fixpoint と密結合しており、
+  エラーメッセージ、遅延評価、評価コストに難がある。Z-Anchor は**レシピ専用の
+  小さな言語**にして、スキーマ検証・ソース位置付きエラー・評価キャッシュ・
+  フォーマッタ/LSP を自前で提供する
+- 依存はパッケージ名と制約の文字列で書き、Nix のようにパッケージ集合全体を
+  評価しない。解決は SOLVER の責務にする
+- Guile Scheme は強力だが学習コストと評価速度の負担が大きい。Dhall は total で
+  安全だが、パッケージ記述に必要な再帰・条件・関数には窮屈。YAML は条件と
+  関数を表現できない
+
+### 5.2 言語の範囲
+
+値:
+
+- `null`、`bool`、`int`、`string`、`path`、`list`、`attrset`、`function`
+
+式:
+
+- リテラル、リスト、属性集合、文字列補間 `${...}`
+- `let ... in`、`if ... then ... else`
+- 関数抽象(`x: ...`)と適用、`inherit`
+- 属性の参照(`a.b`)、`?` による存在確認
+- `//` による浅いマージ、`++` によるリスト連結
+- `import ./path.nix`(レシピツリー内の純粋な読み込み)
+
+組み込み関数:
+
+- `map`、`filter`、`concatMap`、`length`、`toString`、`hasAttr`、`getAttr`
+- これらは純粋で、外部 IO を持たない
+
+**禁止するもの**:
+
+- ネットワークアクセス、プロセス実行、環境変数の読み取り、現在時刻の取得
+- `fetchTarball` のような評価時の取得。ソースは `source` 宣言で取得する
+- グローバルな fixpoint(`rec` の相互参照)。無限再帰を防ぐため、属性の参照は
+  静的な依存グラフとして検査する
+- `import <nixpkgs>` のような外部パッケージ集合の参照
+
+評価:
+
+- 純粋・決定的。属性単位の遅延評価を採用するが、相互参照は禁止する
+- 評価結果は正規化された JSON に変換し、Recipe Hash を計算する
+- 評価器のバージョンを Recipe Hash に含める
+- 評価の深さ・時間・メモリに上限を設ける
+
+### 5.3 レシピの形
+
+レシピは `package { ... }` で包み、スキーマで検証する。必須フィールドが
+欠けていれば、評価前にソース位置付きでエラーにする。
+
+```
+package {
+  name = "zlib";
+  version = "1.3.2";
+
+  source = {
+    url = "https://example.org/zlib-1.3.2.tar.gz";
+    hash = "sha256:...";
+  };
+
+  build = {
+    system = "cmake";
+    flags = [ "-DBUILD_SHARED_LIBS=ON" ];
+  };
+
+  dependencies = {
+    nativeBuildInputs = [ "cmake" "ninja" ];
+    buildInputs = [ "glibc" ];
+    runtime = [ "glibc" ];
+  };
+
+  options = {
+    shared = true;
+  };
+
+  outputs = {
+    runtime = { paths = [ "lib/libz.so*" ]; };
+    development = { paths = [ "include/**" "lib/pkgconfig/**" ]; };
+  };
+
+  purity = "strict";
+}
+```
+
+`let` と `if` で共通部分をまとめられる。
+
+```
+let
+  base = [ "glibc" ];
+in package {
+  name = "example";
+  version = "1.0";
+
+  dependencies = {
+    buildInputs = base ++ (if options.ssl then [ "openssl" ] else []);
+  };
+}
+```
+
+上書きは `//` と関数で明示的に行う。NixOS のモジュール fixpoint のような
+暗黙のマージはしない。
+
+```
+let
+  base = import ./base/zlib.nix;
+in base // {
+  options.shared = false;
+}
+```
+
+### 5.4 Nix 言語との違い
+
+| 項目 | Nix Language | ZIGNOS DSL |
 |---|---|---|
-| Guile Scheme | Lisp 系、マクロ、レコード、サービス拡張の実績(Guix) | 学習コスト、評価速度、動的型 |
-| Nix Language | パッケージ記述の実績、遅延評価、flakes | モジュール fixpoint の複雑さ、エラーメッセージ、評価コスト |
-| Dhall | 型付き・total・設定向き・安全性 | 複雑な処理・再帰・パッケージロジックには不向き |
-| 独自 DSL | ZIGNOS に最適化できる | 開発コストが高い |
+| パッケージ集合 | Nixpkgs 全体を評価 | レシピツリーと SOLVER が解決 |
+| モジュール | fixpoint のモジュールシステム | 採用しない。明示的なマージと関数 |
+| IO | `fetchTarball` などの組み込み | 評価時 IO なし。ソースは宣言 |
+| 型 | 動的 | レシピスキーマで検証 |
+| エラー | トレース | ソース位置付きのスキーマエラー |
+| 遅延 | 言語全体 | 属性単位。相互参照は禁止 |
+| 互換性 | Nix 言語 | Nix 風だが非互換。`import <nixpkgs>` は不可 |
 
-NixOS と Guix の研究から、**レシピ言語と設定言語を分ける**方向が妥当である。
+### 5.5 実装と移行
 
-- **レシピ言語**: データ指向(YAML / TOML)を基本に、条件と小さな式だけを許す
-  制限言語。ビルド手順は宣言し、複雑な処理は Restricted Custom に逃がす。
-  Nix 言語の遅延評価と fixpoint は、レシピには過剰である
-- **設定言語**: レコード + サービス拡張(Guix 型)。Scheme 風の構文を第一候補に
-  するが、Scheme そのものに固定しない。NixOS のモジュール fixpoint は採用しない
+- パーサと評価器は zpkg と同じ Go で実装する(第一候補)
+- `zpkg eval <recipe>` で正規化 JSON を出力し、`zpkg fmt` / `zpkg lint` を用意する
+- 既存の Shell レシピは Legacy として並行サポートし、パッケージごとに DSL へ移行する
+- `build.system = "custom"` の Restricted Custom は DSL の中から隔離スクリプトを
+  参照する。Level 3 は純粋キャッシュに登録しない
+- 設定言語は DSL の構文を再利用する候補だが、レコード + サービス拡張の設計を
+  優先し、言語の決定は別に行う
 
-システム構成は計画では `/etc/zignos/system.scm` を想定している(Scheme 風)。
-レシピ言語と設定言語は同じ言語に寄せる選択肢もあるが、決定はしていない。
-**言語の決定まで実装を進めない。**
+### 5.6 未決定の細部
+
+- 正確な文法(セミコロン、リストの区切り、コメント)
+- `rec` を許可するか、`with` を許可するか
+- 型注釈をどこまで導入するか
+- 設定言語に同じ構文を使うか
+
+言語の**方針**は決定したが、文法の詳細は M0 で確定する。
 
 ---
 
@@ -906,7 +1040,7 @@ OS 全体を 1 つの `operating-system` レコードで定義する。Guix の
     (package linux)
     (arguments '("quiet" "zignos.lang=ja")))
 
-  (init (type 'openrc))          ; または 'finit
+  (init (type 'finit))
 
   (bootloader
     (type 'grub)
@@ -950,7 +1084,7 @@ Guix の `operating-system` を参考に、次のフィールドを持つ。
 | `host-name` | ホスト名 |
 | `state-version` | 状態(データ)のバージョン。パッケージ版とは別 |
 | `kernel` | カーネルパッケージと引数 |
-| `init` | OpenRC / Finit の選択 |
+| `init` | Finit(2026-12-07 決定) |
 | `bootloader` | 種類・targets・timeout・保持世代数 |
 | `file-systems` / `swap-devices` / `mapped-devices` | マウントと暗号化 |
 | `users` / `groups` | 宣言的アカウント |
@@ -969,7 +1103,7 @@ Guix の `operating-system` を参考に、次のフィールドを持つ。
 ### 12.2 サービス拡張
 
 サービスは「型 + 設定値」のレコードにする。サービス型は他のサービス型を
-**拡張(extend)** できる。例えば SSH サービスは Shepherd/OpenRC の起動定義、
+**拡張(extend)** できる。例えば SSH サービスは Finit の起動定義、
 アカウント、`/etc` の設定ファイル、ファイアウォールの許可をそれぞれ別の
 サービス型に提供する。udev サービスはデバイスルールのリストを `compose` で
 連結し、各パッケージがルールを追加できる。
@@ -980,9 +1114,9 @@ Guix の `operating-system` を参考に、次のフィールドを持つ。
 - `modify-services`: `%base-services` の一部だけを書き換える
 
 これは Guix の service extension と同じモデルで、NixOS のモジュールシステムより
-小さく、エラーメッセージを追いやすい。サービス型のバックエンド(OpenRC /
-Finit)は 23.1 の能力ベースで選ぶ。バックエンドが能力を実装できなければ評価エラー
-にする。
+小さく、エラーメッセージを追いやすい。サービス型のバックエンドは Finit を
+第一級にし、23.1 の能力ベースで実装する。将来別の init を追加する場合も、
+能力を実装できなければ評価エラーにする。
 
 ### 12.3 activation
 
@@ -1127,6 +1261,10 @@ Z-Anchor はデスクトップ用途のために `switch` の live 適用も提�
 - 依存するサービスが再起動されたら、依存側も必要に応じて再起動する
 - 起動順序が早いサービス(sysinit 相当)は、通常のサービスより先に再起動する
 - 失敗したサービスは一覧表示し、全体の切り替えを失敗扱いにしない(ロールバックは明示)
+
+Finit では `initctl status` の JSON を現在状態として読み、変更されたサービスに
+`initctl start` / `stop` / `restart` / `reload` を発行する。`initctl` はコマンド
+完了まで待つため、activation の順序を保証しやすい。
 
 実行順序は、削除・停止 → activation → reload → restart → start とする。
 `dry-activate` は同じ差分計算だけを行い、実行はしない。
@@ -1797,11 +1935,16 @@ glibc / PAM が `dlopen` するため、モジュールのストアパスをラ�
 - 生成物は読み取り専用。変更は宣言に書くか Local Override として記録し、
   `zpkg system rebuild` で反映する。黙って上書きしない
 
-### 18.4 OpenRC
+### 18.4 Finit
 
-- サービス定義はストア内。`/etc/init.d` は世代の symlink 群
-- runlevel は宣言から生成。`rc-update` の代わりに構成を編集する
+- サービス定義はストア内。`/etc/finit.conf` と `/etc/finit.d/*.conf` は
+  世代の symlink 群
+- runlevel(0–9, S)は宣言から生成し、`initctl runlevel` で切り替える
+- `service` / `task` / `run` / `tty` ブロックを生成する
+- 起動順序は `conditions`(`pid/...`, `net/...`, `service/.../ready`)で宣言する
 - 停止・起動の順序は activation が旧世代との差分から計算する
+- `initctl` の status / start / stop / restart / reload をサービス差分の
+  バックエンドに使う
 
 ### 18.5 カーネルとファームウェア
 
@@ -1841,12 +1984,12 @@ Flatpak は自前のランタイムを持つためストアの外で完結する
 
 | 段階 | 内容 | 受け入れ条件 | 目安 |
 |---|---|---|---|
-| M0 | コンポーネント分割・レシピ形式・CLI の設計確定 | API 境界、レシピ YAML スキーマ、コマンド表、アドレス方式 | 2〜3 週間 |
+| M0 | コンポーネント分割・レシピ形式・CLI の設計確定 | API 境界、DSL の文法とスキーマ、コマンド表、アドレス方式 | 2〜3 週間 |
 | M1 | ストア + ハッシュ + サンドボックスの PoC | `hello` と `bash` を入力アドレスで 2 回ビルドし、Output Hash が一致。デーモン + ビルド用ユーザー、ネットなし、`/usr` 不可視 | 3〜4 週間 |
 | M2 | ソルバの独立 | 既存 SAT を ZIGNOS SOLVER として切り出し、依存グラフと再利用を出力できる | 3〜4 週間 |
-| M3 | 宣言型レシピへの移行 | 代表 20 レシピを YAML 化。9 分類の依存と custom ビルドの逃げ道を検証 | 1 ヶ月 |
+| M3 | 宣言型レシピへの移行 | 代表 20 レシピを DSL 化。9 分類の依存と custom ビルドの逃げ道を検証 | 1 ヶ月 |
 | M4 | ツールチェーンのブートストラップ | glibc / gcc / binutils / coreutils / make / pkgconf を空のストアから構築。seed 参照の検査 | 1〜2 ヶ月 |
-| M5 | 起動する最小システム | カーネル + OpenRC + eudev で QEMU 起動。世代切替・ロールバック・activation | 1〜2 ヶ月 |
+| M5 | 起動する最小システム | カーネル + Finit + eudev で QEMU 起動。世代切替・ロールバック・activation | 1〜2 ヶ月 |
 | M6 | 宣言的システムと /etc | `system.scm` から /etc・サービス・ユーザーを生成。`/etc/static` と mutable users | 1 ヶ月 |
 | M7 | デスクトップ | Qt / KF6 / Plasma をラッパー付きでストア化。Live ISO を世代から生成 | 3〜6 ヶ月 |
 | M8 | 全レシピ移行と運用機能 | MENU 化、キャッシュ、GC、署名、ビルド証明書、graft、`challenge`、プロファイル、システムテスト | 継続 |
@@ -1885,7 +2028,7 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 | P1-10 | 動的リンクとストアパスの関係が不明 | 解決(18.1 の ELF・RUNPATH 検証・dlopen 対応) |
 | P1-11 | Store GC の安全性が不足 | 解決(17.2 の GC ルートと mark-and-sweep) |
 | P1-12 | パッケージ署名とビルド証明書の情報モデルが不十分 | 解決(17.4 の対象別の検証モデルと署名形式) |
-| P1-13 | OpenRC と Finit を同じ抽象化で扱えるとは限らない | 解決(23.1 の能力ベースのサービス定義) |
+| P1-13 | OpenRC と Finit を同じ抽象化で扱えるとは限らない | 解決(Finit を採用、OpenRC は見送り。能力ベースは将来の別 init 用に維持) |
 
 ### 21.3 先行事例研究で追加した課題(2026-12-07)
 
@@ -1901,13 +2044,14 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 | P1-21 | ユーザー・グループの可変性と ID の安定性 | 解決(17.3 の mutable users と ID マップ) |
 | P1-22 | キャッシュのアーカイブ形式と署名の詳細 | 解決(17.4 の zignos-archive と Ed25519) |
 
-- **レシピ言語**(5 節)と**設定言語**。決定まで実装を進めない
+- **設定言語**。決定まで実装を進めない(レシピ言語は 5 章で決定)
 - ソルバと ZPKG の **API 境界**(どこまでソルバが版を決めるか)
 - 標準ビルドシステムで表現できないパッケージの **custom ビルドの範囲**
 - **第三者ビルド証明書**の形式と検証方法
 - 既存 zpkg DB からの**移行ツール**
 - graft をどのパッケージに許すかの**運用ポリシー**
 - リモートビルダーとキャッシュの**信頼モデルの詳細**
+- Finit の readiness と cgroup の実装詳細
 
 ---
 
@@ -1926,7 +2070,7 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 | 入力アドレスで同一内容が別パス | 容量増 | 内容アドレス任意、`store optimise`、複数出力 |
 | 9 分類の宣言ミス | クロスビルド失敗 | `strictDeps`、ツールチェーン監査 |
 | チャンネルロックの鍵管理 | サプライチェーン | オフライン鍵、introduction、失効手順 |
-| OpenRC/Finit の能力差 | サービスが動かない | 能力ベース、評価時エラー、バックエンド別テスト |
+| Finit の機能不足・移植の難しさ | サービスが動かない | 能力ベース、評価時エラー、Finit バックエンドのテスト |
 | FHS 前提のデスクトップソフト | 起動しないものが出る | wrapper 自動生成、FHS サンドボックス |
 | 移行期間の二重管理 | 現行と新方式の混在 | 新方式は別コマンド・別ツリーで並行開発 |
 
@@ -1946,79 +2090,96 @@ M5 までで「動く純粋関数型 ZIGNOS」が見える。M7 が実用の山�
 - Bootloader Configuration
 - Root Filesystem Configuration
 
-また、OpenRC などの init システムについても、パッケージとして管理しつつ、
-サービス設定は宣言的に扱う。
+init は **Finit を採用**する(2026-12-07 決定)。OpenRC は見送る。Finit は
+PID 1 と supervisor を兼ね、サービス定義を `/etc/finit.conf` と
+`/etc/finit.d/*.conf` のブロックで書く。ZIGNOS はこのブロックをシステム定義から
+生成する。
 
-init 自体を特定のものに固定する必要はない。OpenRC でも systemd でも、
-同じシステムモデルの中で管理できる設計にしておく。
+### 23.1 採用する init: Finit
 
-ただし、サービスの起動順序や状態管理は各 init の仕様に依存するため、
-その差異を吸収する**サービス定義レイヤー**が必要になる。
+Finit を採用する理由:
 
-### 23.1 init の候補: OpenRC / Finit
+- PID 1 がサービスを監督し、落ちたら再起動する。watchdog も持つ
+- `service` / `task` / `run` / `tty` のブロック設定が宣言的で、生成しやすい
+- `conditions`(`pid/...`, `net/...`, `service/<name>/ready`)で起動順序を書ける
+- runlevel(0–9, S)を持ち、`initctl runlevel` で切り替えられる
+- cgroup v2 を内蔵し、サービスの隔離と相性が良い
+- `initctl` の status(JSON 出力)でサービス差分を計算できる
+- MIT ライセンスで小さく、Finix のデスクトップ採用実績がある
+- OpenRC のシェルスクリプト資産よりも、**生成可能な宣言的設定**が Z-Anchor に合う
 
-現行の OpenRC に加えて、**Finit** を候補として検討する。
+Finit のサービス定義の例:
 
-Finit は MIT ライセンスの小さな PID 1 で、次の特徴を持つ。
+```
+service sshd {
+    description   = "OpenSSH daemon"
+    runlevel      = "2345"
+    conditions    = { "pid/syslogd" }
+    command       = "/run/current-system/profile/sbin/sshd -D"
+    pidfile       = "/run/sshd.pid"
+    pidfile-create = true
+    reload-signal = "HUP"
+}
 
-- サービス監督(落ちたら再起動)、watchdog
-- `/etc/finit.conf` と `/etc/finit.d/*.conf` のブロック設定
-  (`service` / `task` / `run` / `tty`)
-- runlevel (0–9, S) と、条件による順序制御
-  (`pid/...`, `net/...`, `service/<name>/ready`)
-- readiness 通知(pidfile / systemd / s6)
-- cgroup v2 のグループ管理(サービス単位で参加)
-- 組み込みの brokerless D-Bus (`initctl`)と `keventd`
-- PAM、capabilities、service wrapper、tmpfiles などの実用的な機能
+task zignos-activate {
+    description = "ZIGNOS activation"
+    runlevel    = "S"
+    command     = "/run/current-system/activate"
+}
 
-Nix ベースの **Finix** がデスクトップ用途で Finit を採用しており、
-小さな PID 1 でデスクトップを動かす実例になっている。
-
-| 観点 | OpenRC | Finit |
-|---|---|---|
-| 実績 | ZIGNOS 現行。サービススクリプト資産が豊富 | 組み込み〜デスクトップ(Finix) |
-| 設定 | `/etc/init.d` + conf.d | `/etc/finit.conf` + `finit.d/*.conf` |
-| 監督 | 基本は起動のみ(supervise は別) | PID 1 が監督・再起動 |
-| 順序 | depend / need | 条件(`pid/`, `net/`, `service/.../ready`)と runlevel |
-| リソース制御 | 外部ツール | cgroup v2 を内蔵 |
-| デバイス管理 | udev をサービス起動 | udev をサービス起動、`keventd` も選択肢 |
-| ライセンス | BSD | MIT |
+tty tty1 { runlevel = "2345" device = "/dev/tty1" }
+```
 
 ZIGNOS での扱い:
 
-- サービス定義レイヤーが **OpenRC スクリプトと Finit ブロックの両方**を生成できる
-  形にし、init の選択を差し替え可能にする
+- サービス定義レイヤーは **Finit ブロックだけ**を生成する。OpenRC バックエンドは
+  実装しない
+- `/etc/finit.conf` はグローバル設定、`/etc/finit.d/*.conf` はサービスごとの
+  ファイルとして世代のストアから symlink する
+- `service` はデーモン、`task` / `run` は activation や一度きりの処理、`tty` は
+  getty に使う
+- 起動順序は `conditions` で宣言する。PID ファイルを持たないデーモンは
+  `pidfile-create = true` か systemd / s6 の readiness を使う
+- `initctl` の `status` / `start` / `stop` / `restart` / `reload` を、
+  13.3 のサービス差分のバックエンドにする
+- `initctl runlevel` で runlevel を切り替える。ZIGNOS は S(起動時)、2(マルチ
+  ユーザー)、5(グラフィカル)を使う
+- cgroup v2 のグループをサービス単位で設定し、CPU・メモリの制限に使う
 - elogind、D-Bus、polkit、NetworkManager、SDDM は init に依存しないため、
   引き続きパッケージとして導入する
 - デバイス管理は **eudev を維持**する(libudev を利用する Mesa / libinput などが
-  あるため)。udevd をサービスとして起動する。`keventd` への置き換えは
-  libudev 互換の観点から別途検証する
-- PID ファイルを持たないデーモンのために、readiness 通知(systemd / s6)の
-  有無をレシピ側で確認する
+  あるため)。udevd をサービスとして起動する。`keventd` は組み込み向けの
+  選択肢として残す
+- PAM は Finit の PAM 対応とログインサービスで使う
+- シャットダウンと再起動は `initctl poweroff` / `initctl reboot` を使い、
+  `zignos-power` ラッパーから呼ぶ
 - Finit 5.0 では readiness の既定が変わる予定のため、サービス定義で明示する
-- cgroup v2 のグループ管理は、サービスの隔離とサンドボックスの設計に相性が良い
 
-**ただし、OpenRC と Finit を同じ抽象化で扱えるとは限らない**(P1-13)。
-init の違いは起動・停止コマンドだけではない。起動順序、依存サービス、監視、
-readiness 通知、runlevel、cgroup 管理、再起動ポリシー、マウント管理、シャットダウン
-処理がそれぞれ異なる。すべてを共通の抽象化に押し込むと、各 init の独自機能が失われる。
+### 23.2 OpenRC からの移行
 
-そこでサービス定義レイヤーは「最小公倍数の命令セット」ではなく、
-**能力(capability)ベース**にする。
+現行の 2026.12.06 リリースは OpenRC のまま維持し、Z-Anchor の新システムは
+Finit で構築する。移行期間中は次の手順を用意する。
+
+1. Finit と `finit-scripts` をストアから導入する
+2. OpenRC のサービススクリプトを Finit ブロックへ変換する
+   (`/etc/init.d/*` と `/etc/conf.d/*` を読み、`service` / `task` / `tty` を生成)
+3. `/etc/finit.conf` と `/etc/finit.d/*.conf` を生成する
+4. シリアルコンソールと QEMU で起動を確認する
+5. 問題がなければ init を Finit に切り替える
+
+変換できないサービスは、Finit の `run` ブロックで一時的に旧スクリプトを
+呼び出す。恒久的な互換レイヤーにはしない。
+
+サービス定義レイヤーは「最小公倍数の命令セット」ではなく、
+**能力(capability)ベース**にする。これは OpenRC を復活させるためではなく、
+将来別の init を追加する場合の境界として残す。
 
 - サービス定義は、必要な能力(監視、readiness、cgroup、再起動、依存順序など)を
   宣言する
-- 各 init バックエンドは、自分のネイティブ機能でその能力を実装する
+- Finit バックエンドは、自分のネイティブ機能でその能力を実装する
 - バックエンドが能力を実装できない場合は、**システム評価時にエラー**にする
   (黙って機能を落とさない)
 - init 固有の拡張は名前空間を分けて書けるようにし、共通部分と区別する
-- init を切り替える場合は、能力の対応表を確認し、移行が必要なサービスを一覧に出す
-
-つまり「どの init でも同じ設定がそのまま動く」とは約束しない。**宣言から各 init の
-設定を生成できる**ことを目標にし、移植性は能力単位で保証する。
-
-現時点では**決定ではなく候補**。OpenRC を維持したまま、サービス定義レイヤーの
-出力先として Finit を追加できるかで判断する。
 
 ---
 
@@ -2424,7 +2585,7 @@ Guix は `native-inputs`(build 向け)と `inputs`(host/target 向け)を分け�
 6. **activation とサービス差分**(13.2、13.3): switch / boot / test /
    dry-activate、reload / restart / stop のフラグ
 7. **サービス拡張と能力ベース**(12.2、23.1): レコード + `extend` / `compose`、
-   OpenRC / Finit のバックエンド
+   Finit バックエンド
 8. **チャンネルロックと来歴**(15): `channels.lock`、`introduction`、
    `configuration.scm` の同梱
 9. **キャッシュと署名**(17.4): zignos-archive、narinfo 相当、Ed25519、
@@ -2502,6 +2663,10 @@ NixOS と Guix の研究から、Z-Anchor の設計は次のように整理で�
 - **ビルド**はデーモン + ビルド用ユーザー + Build Root で隔離する
 - **システム**はレコード + サービス拡張で構成し、activation とサービス差分で
   切り替える
+- **レシピ言語**は Nix の表現力を参考にした独自 DSL にし、fixpoint と評価時 IO を
+  排除する
+- **init** は Finit を採用し、OpenRC は見送る。`initctl` の JSON status を
+  サービス差分に使う
 - **`/etc` と `/var`** は、宣言と可変状態を分け、`/etc/static` と
   `state-version` で管理する
 - **チャンネル**はロックと `introduction` で固定し、来歴をシステムに残す
@@ -2527,7 +2692,7 @@ NixOS と Guix の研究から、Z-Anchor の設計は次のように整理で�
 | 不変ストア | × | ◎ | ◎ | ◎ |
 | 宣言的 OS 管理 | △ | ◎ | ◎ | ◎ |
 | 世代管理 | △ | ◎ | ◎ | ◎ |
-| init の選択 | ○ | ×(Shepherd) | ×(systemd) | ◎(OpenRC / Finit) |
+| init の選択 | ○ | ×(Shepherd) | ×(systemd) | ◎(Finit) |
 | libc の選択 | ○ | ×(glibc) | △ | 構想 |
 | セキュリティ更新 | ○ | ◎(graft) | ○(再ビルド) | ○(graft 限定) |
 | 独自ビルドエンジン | Portage | Guix | Nix | ZIGNOS BUILD |
@@ -2546,7 +2711,7 @@ NixOS と Guix の研究から、Z-Anchor の設計は次のように整理で�
    一致を検証する
 4. **Flexible System Profiles** — 異なるシステム構成を簡単に生成・切り替えできる
    ようにする
-5. **Modular Architecture** — init や libc、コンパイラの選択をシステム全体の設計に
+5. **Modular Architecture** — init は Finit、libc、コンパイラの選択をシステム全体の設計に
    組み込む
 
 とくに 3 番目は、ZIGNOS の技術的な特徴として打ち出せる。
@@ -2651,7 +2816,7 @@ Core Principles
 | 2026-12-07 | アーカイブは zignos-archive、署名は Ed25519、`require-sigs` 既定 | 決定(研究追加) |
 | 2026-12-07 | graft をセキュリティ更新に限定採用、`--no-grafts` を用意 | 決定(研究追加) |
 | 2026-12-07 | Bootstrap は信頼済み seed とフルソースの二段構え | 決定(研究改訂) |
-| 2026-12-07 | init の候補に Finit を追加(OpenRC と併記) | 検討中 |
+| 2026-12-07 | init は Finit を採用、OpenRC は見送り | 決定 |
+| 2026-12-07 | レシピ言語は Nix を参考にした独自 DSL | 決定 |
 | 2026-12-07 | システム構成は `/etc/zignos/system.scm`(Scheme 風) | 暫定 |
-| — | レシピ言語(Guile / Nix / Dhall / 独自 DSL) | **未決定** |
 | — | 設定言語 | **未決定** |
