@@ -1162,7 +1162,7 @@ Core Principles
 | 2026-12-07 | コンポーネントを SYSTEM / ZPKG / MENU / BUILD / SOLVER / STORE / GENERATIONS / LINUX SYSTEM に分割 | 決定 |
 | 2026-12-07 | ZIGNOS SOLVER を ZPKG から独立させる | 決定 |
 | 2026-12-07 | パッケージは宣言型レシピで定義する | 決定 |
-| 2026-12-07 | 依存を Build / Host / Runtime に分け、Build/Host/Target Platform を区別 | 決定 |
+| 2026-12-07 | 依存を Build / Host / Target / Runtime の 4 種に分け、Build/Host/Target はプラットフォーム役割として分離 | 決定(P0-2 修正) |
 | 2026-12-07 | Derivation ID と Output Hash を分離し、ストアパスは Output Hash | 決定 |
 | 2026-12-07 | ストアは `/zignos/store`、プロファイルは `/zignos/profiles` | 決定 |
 | 2026-12-07 | キャッシュ既定は無効。利用時は必ず Output Hash で検証 | 決定 |
